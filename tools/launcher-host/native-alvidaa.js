@@ -1081,6 +1081,13 @@
           }
           return root.AlvidaaNativeWallpaper || "";
         },
+        // [custom] Optional looping video wallpaper. When the build (or preview)
+        // sets AlvidaaNativeVideoWallpaper to a URL, render() paints it as a
+        // muted <video> behind the UI; the still wallpaper stays as its poster.
+        videoWallpaper: function () {
+          var src = root.AlvidaaNativeVideoWallpaper;
+          return typeof src === "string" && src ? src : "";
+        },
         cycleWallpaper: function (dir) {
           var choices = this.wallpaperChoices();
           var cur = (this.prefs && this.prefs.wallpaper) || choices[0];
@@ -2756,6 +2763,7 @@
         } }, nodes);
 
         var wallpaper = this.activeWallpaper();
+        var videoWall = this.videoWallpaper();
         var artMap = root.AlvidaaNativeInputArt;
         var hasCustomArt = Boolean(artMap && (this.activeArt || this.outgoingArt));
 
@@ -2790,7 +2798,17 @@
         }
 
         var layers = [
-          wallpaper ? h("div", { style: {
+          videoWall ? h("video", {
+            attrs: {
+              src: videoWall, autoplay: "autoplay", loop: "loop", muted: "muted",
+              playsinline: "playsinline", poster: wallpaper || "",
+              "data-wallpaper-video": "true", "aria-hidden": "true"
+            },
+            style: {
+              position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
+              objectFit: "cover", pointerEvents: "none"
+            }
+          }) : wallpaper ? h("div", { style: {
             position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
             backgroundImage: "url(" + JSON.stringify(wallpaper) + ")",
             backgroundSize: "cover", backgroundPosition: "center"

@@ -71,7 +71,7 @@ class UsageError extends Error {
 function parse(argv) {
   const args = argv.slice(2);
   // [custom] apps is the primary landing band now, so the preview opens there too.
-  const opts = { port: DEFAULT_PORT, out: null, view: 'apps-row' };
+  const opts = { port: DEFAULT_PORT, out: null, view: 'apps-row', wallpaperVideo: null };
   let i = 0;
   const need = name => {
     if (i >= args.length) throw new UsageError(name + ' needs a value');
@@ -83,6 +83,11 @@ function parse(argv) {
       opts.port = Number(need('--port'));
       if (!Number.isInteger(opts.port) || opts.port < 0) throw new UsageError('--port must be a non-negative integer');
     } else if (arg === '--out') opts.out = need('--out');
+    else if (arg === '--wallpaper') {
+      // [custom] a local video file streamed as a looping wallpaper (preview only).
+      opts.wallpaperVideo = need('--wallpaper');
+      if (!fs.existsSync(opts.wallpaperVideo)) throw new UsageError('--wallpaper file not found: ' + opts.wallpaperVideo);
+    }
     else if (arg === '--view') {
       opts.view = need('--view');
       if (!VIEWS.includes(opts.view)) throw new UsageError('--view must be one of: ' + VIEWS.join(', '));
@@ -424,6 +429,7 @@ function renderSnapshot(component, instance) {
 
 function buildPage(options = {}) {
   const view = VIEWS.includes(options.view) ? options.view : 'dock';
+  const videoUri = options.videoWallpaper ? '/wallpaper.mp4' : '';
   const { component, instance } = loadFixtureComponent({ innerWidth: options.innerWidth || 1280 });
   applyView(instance, view);
   const snapshot = htmlFrom(renderSnapshot(component, instance));
@@ -442,6 +448,7 @@ function buildPage(options = {}) {
     'window.AlvidaaNativeDeviceArt = DEVICE_ART;\n' +
     'window.AlvidaaNativeWallpaper = WALLPAPER;\n' +
     'window.AlvidaaNativeWallpapers = WALLPAPERS;\n' +
+    (videoUri ? 'window.AlvidaaNativeVideoWallpaper = ' + JSON.stringify(videoUri) + ';\n' : '') +
     'window.AlvidaaNativePlatform = function (_sdk, callback) {\n' +
     '  return { start: function () { callback(FIXTURE); }, stop: function () {}, refresh: function () {},\n' +
     '    launchApp: function () {}, changeSource: function () {}, openSettings: function () {} };\n' +
@@ -462,7 +469,22 @@ function buildPage(options = {}) {
     'function h(tag, data, children) { return { tag: tag, data: data, children: children }; }\n' +
     elementFrom.toString() + '\n' +
     materialize.toString() + '\n' +
-    'function draw() { v.width = rootEl.clientWidth || window.innerWidth || 1920; rootEl.innerHTML = ""; rootEl.appendChild(materialize(elementFrom(component.render.call(v, h)), draw)); }\n' +
+    // [custom] This renderer rebuilds the whole tree each draw, which would
+    // restart a <video> every tick. Preserve the playing wallpaper element by
+    // swapping it back into the fresh tree, and set muted (the property, not the
+    // attribute) so autoplay is allowed. The real Vue renderer reuses it natively.
+    'function draw() {\n' +
+    '  v.width = rootEl.clientWidth || window.innerWidth || 1920;\n' +
+    '  var keepVideo = rootEl.querySelector("video[data-wallpaper-video]");\n' +
+    '  rootEl.innerHTML = "";\n' +
+    '  rootEl.appendChild(materialize(elementFrom(component.render.call(v, h)), draw));\n' +
+    '  var vid = rootEl.querySelector("video[data-wallpaper-video]");\n' +
+    '  if (vid) {\n' +
+    '    if (keepVideo && keepVideo.getAttribute("src") === vid.getAttribute("src")) { vid.parentNode.replaceChild(keepVideo, vid); vid = keepVideo; }\n' +
+    '    vid.muted = true; vid.playsInline = true;\n' +
+    '    if (vid.paused) { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }\n' +
+    '  }\n' +
+    '}\n' +
     // The component listens for the vendor's custom "key-down" event (mounted,
     // native-alvidaa.js:324) — real keypresses are "keydown" and never reach it,
     // so the page bridges them to handleKey itself (caught on the first real
@@ -529,11 +551,44 @@ function buildPage(options = {}) {
 
 /* ------------------------------------------------------------------ CLI -- */
 
-function startServer(port, page) {
+function startServer(port, page, videoPath) {
   return http.createServer((req, res) => {
+    // [custom] stream the --wallpaper video, honoring Range so the <video>
+    // can seek and loop; everything else is the single preview page.
+    if (videoPath && req.url && req.url.split('?')[0] === '/wallpaper.mp4') {
+      serveVideo(req, res, videoPath);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(page);
   }).listen(port);
+}
+
+function serveVideo(req, res, videoPath) {
+  let stat;
+  try { stat = fs.statSync(videoPath); } catch (_) { res.writeHead(404).end(); return; }
+  const total = stat.size;
+  const range = req.headers.range;
+  const type = videoPath.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
+  if (range) {
+    const m = /bytes=(\d*)-(\d*)/.exec(range);
+    const start = m && m[1] ? parseInt(m[1], 10) : 0;
+    const end = m && m[2] ? parseInt(m[2], 10) : total - 1;
+    if (start >= total || end >= total || start > end) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + total }).end();
+      return;
+    }
+    res.writeHead(206, {
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': end - start + 1,
+      'Content-Type': type
+    });
+    fs.createReadStream(videoPath, { start, end }).pipe(res);
+  } else {
+    res.writeHead(200, { 'Content-Length': total, 'Accept-Ranges': 'bytes', 'Content-Type': type });
+    fs.createReadStream(videoPath).pipe(res);
+  }
 }
 
 function main(argv) {
@@ -548,13 +603,13 @@ function main(argv) {
     console.log('A banner marks it "stub preview — not device-verified".');
     return EXIT.OK;
   }
-  const page = buildPage({ innerWidth: 1280, view: opts.view });
+  const page = buildPage({ innerWidth: 1280, view: opts.view, videoWallpaper: opts.wallpaperVideo });
   if (opts.out) {
     fs.writeFileSync(opts.out, page);
     console.log('written: ' + opts.out + ' (' + Buffer.byteLength(page) + ' bytes, view: ' + opts.view + ') — open it in a browser');
     return EXIT.OK;
   }
-  const server = startServer(opts.port, page);
+  const server = startServer(opts.port, page, opts.wallpaperVideo);
   server.on('listening', () => {
     console.log('preview on http://localhost:' + server.address().port +
       ' — ' + BANNER);
