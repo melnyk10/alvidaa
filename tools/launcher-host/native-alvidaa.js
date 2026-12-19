@@ -2069,6 +2069,7 @@
         // while keeping the layout serene: wallpaper, clock, date — nothing else.
         if (this.idle) {
           var idleWallpaper = this.activeWallpaper();
+          var idleVideo = this.videoWallpaper();
           var driftTick = this.now.getHours() * 60 + this.now.getMinutes();
           var driftX = Math.round(Math.sin(driftTick * 0.47) * 44);
           var driftY = Math.round(Math.cos(driftTick * 0.31) * 24);
@@ -2094,7 +2095,17 @@
               fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
             }
           }, [
-            idleWallpaper ? h("div", { style: {
+            (idleVideo && !reduceMotion) ? h("video", {
+              attrs: {
+                src: idleVideo, autoplay: "autoplay", loop: "loop", muted: "muted",
+                playsinline: "playsinline", poster: idleWallpaper || "",
+                "data-wallpaper-video": "true", "aria-hidden": "true"
+              },
+              style: {
+                position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
+                objectFit: "cover", pointerEvents: "none"
+              }
+            }) : idleWallpaper ? h("div", { style: {
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               backgroundImage: "url(" + JSON.stringify(idleWallpaper) + ")",
               backgroundSize: "cover", backgroundPosition: "center"
