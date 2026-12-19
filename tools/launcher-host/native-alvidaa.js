@@ -668,27 +668,18 @@
           var colour = "";
           if (this.zone === "apps") {
             var item = this.appItems()[this.app];
-            if (item && (item.kind === "app" || item.kind === "favorite")) colour = this.appColourFor(item.icon);
+            if (item && item.kind === "app") colour = this.appColourFor(item.icon);
           }
           if (colour) this.tintColour = colour;
           this.tintOpacity = colour ? 1 : 0;
         },
         dockItems: function () { return this.sources; },
         appItems: function () {
-          // [custom] The apps row is now a full gallery of installed apps
-          // (recent-sorted), paged 5 at a time with the edge chevrons; pinned
-          // apps keep a star. Settings & Launcher moved to their own third band
-          // (see systemItems).
+          // [custom] The apps row is a full gallery of installed apps
+          // (recent-sorted), paged 5 at a time with the edge chevrons.
+          // Settings & Launcher moved to their own third band (see systemItems).
           var items = [];
-          var favs = (this.prefs && this.prefs.favorites) || [];
           var apps = this.apps || [];
-          if (!apps.length && !this._appsResolved && Array.isArray(favs) && favs.length) {
-            // First frame (issue #54): hold slots for known pins before the
-            // platform callback lands, so later tiles do not shift in.
-            for (var p = 0; p < favs.length && p < 5; p++) {
-              items.push({ kind: "favorite-pending", label: "", sub: "" });
-            }
-          }
           for (var i = 0; i < apps.length; i++) {
             var app = apps[i];
             items.push({
@@ -698,7 +689,6 @@
               label: app.appName,
               icon: this.appIcon(app),
               glyph: "\u25A6",
-              pinned: inAppList(favs, app),
               sub: ""
             });
           }
@@ -1849,8 +1839,8 @@
             return;
           }
           var item = this.appItems()[this.app];
-          if (!item || item.kind === "favorite-pending") return;
-          if (item.kind === "app" || item.kind === "favorite") {
+          if (!item) return;
+          if (item.kind === "app") {
             this.showToast("Opening " + (item.label || "app") + "\u2026");
             this.recordLaunch(item.appId);
             this.run(function () { return vm._platform.launchApp(item.appId); });
@@ -2473,8 +2463,11 @@
 
         var dock = this.dockItems(), start = this.dockStart();
         var end = Math.min(dock.length, start + DOCK_PAGE);
-        // [custom] INPUTS & SOURCES label + "n of m" counter removed; the edge
-        // chevrons below still signal that more inputs sit off-screen.
+        // [custom] section eyebrow restored above the hero (the "n of m" counter
+        // stays gone; the edge chevrons signal that more inputs sit off-screen).
+        nodes.push(label(112, 1580, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        }));
 
         if (!dock.length && !this._payloadReceived) {
           var artTable = root.AlvidaaNativeDeviceArt;
@@ -2703,9 +2696,11 @@
           }
         }
 
-        // [custom] "APPS" label removed for symmetry with the inputs band, along
-        // with the "n of m · OK to open · BACK to return" meta; the edge chevrons
-        // below signal overflow.
+        // [custom] section eyebrow restored above the hero (the "n of m" meta
+        // stays gone; the edge chevrons signal overflow).
+        nodes.push(label(112, rowY + 500, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        }));
 
         for (var ai = appStartIdx; ai < appEndIdx; ai++) {
           var item = appItems[ai];
@@ -2716,30 +2711,12 @@
             children.push(specularEdge(DOCK_SIZE, 28, 0.55));
             children.push(h("div", { style: box(0, 0, DOCK_SIZE, 196, {
               pointerEvents: "none",
-              backgroundImage: (item.kind === "app" || item.kind === "favorite") ?
+              backgroundImage: item.kind === "app" ?
                 "radial-gradient(circle at 50% 44%, " + brandGlow(item.label, 0.24) + ", rgba(255,255,255,0.04) 44%, rgba(255,255,255,0) 72%)" :
                 "radial-gradient(circle at 50% 46%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%)"
             }) }));
           }
-          if (item.kind === "favorite-pending") {
-            // Same 108px icon box as a real favorite, no letter badge, so the
-            // icon swaps in without a shift.
-            children.push(h("div", {
-              attrs: { "data-favorite-placeholder": "true", "aria-hidden": "true" },
-              style: box((DOCK_SIZE - 108) / 2, 40, 108, 108, {
-                borderRadius: 26, overflow: "hidden",
-                backgroundColor: "rgba(9,13,22,0.56)",
-                border: "1px solid rgba(255,255,255,0.10)"
-              })
-            }));
-          } else if (item.kind === "app" || item.kind === "favorite") {
-            // Subtle pin star top-left — only for pinned apps.
-            if (item.pinned) {
-              children.push(h("div", { style: box(20, 15, 22, 22, {
-                fontSize: 15, lineHeight: 22,
-                color: appFocused ? "rgba(251,191,36,0.9)" : "rgba(251,191,36,0.42)"
-              }) }, ["\u2605"]));
-            }
+          if (item.kind === "app") {
             if (item.icon) {
               // backgroundImage, never <img> — Cobalt fails to paint cached icons on <img>.
               children.push(h("div", {
@@ -2837,6 +2814,9 @@
             "  INPUTS & SOURCES"
           ])
         ]));
+        nodes.push(label(112, sysY + 500, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        }));
         var sysItems = this.systemItems();
         if (this.zone === "system") {
           var sysFocus = sysItems[this.sys];
