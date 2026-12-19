@@ -70,7 +70,8 @@ class UsageError extends Error {
 
 function parse(argv) {
   const args = argv.slice(2);
-  const opts = { port: DEFAULT_PORT, out: null, view: 'dock' };
+  // [custom] apps is the primary landing band now, so the preview opens there too.
+  const opts = { port: DEFAULT_PORT, out: null, view: 'apps-row' };
   let i = 0;
   const need = name => {
     if (i >= args.length) throw new UsageError(name + ' needs a value');
