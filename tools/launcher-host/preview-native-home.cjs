@@ -594,7 +594,7 @@ function serveVideo(req, res, videoPath) {
 function main(argv) {
   const opts = parse(argv);
   if (opts.help) {
-    console.log('usage: node tools/launcher-host/preview-native-home.cjs [--port 8080] [--out file.html] [--view ' + VIEWS.join('|') + ']');
+    console.log('usage: node tools/launcher-host/preview-native-home.cjs [--port 8080] [--out file.html] [--view ' + VIEWS.join('|') + '] [--wallpaper file.mp4]');
     console.log('');
     console.log('The native Home in a browser, no TV: same component, same render tree,');
     console.log('fixture payload, keyboard wired through the component\'s own handleKey.');
@@ -602,6 +602,11 @@ function main(argv) {
     console.log('the control strip in the page switches layers without clicking through.');
     console.log('A banner marks it "stub preview — not device-verified".');
     return EXIT.OK;
+  }
+  if (!opts.wallpaperVideo) {
+    // [custom] default to the bundled looping wallpaper; --wallpaper overrides it.
+    const builtin = path.join(HERE, 'assets', 'snowy-forest-wallpaper.mp4');
+    if (fs.existsSync(builtin)) opts.wallpaperVideo = builtin;
   }
   const page = buildPage({ innerWidth: 1280, view: opts.view, videoWallpaper: opts.wallpaperVideo });
   if (opts.out) {
