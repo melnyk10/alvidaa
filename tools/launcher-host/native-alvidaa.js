@@ -2200,19 +2200,43 @@
         }
 
         // Shared sculptural dark-glass card styling for View 1 & View 2.
-        function cardStyle(x, y, focused) {
-          return box(x, y, DOCK_SIZE, DOCK_HEIGHT, {
-            borderRadius: 28,
-            backgroundColor: focused ? "rgba(32,42,60,0.92)" : "rgba(14,18,28,0.78)",
+        // [custom] Shared translucent-glass material (Liquid-Glass pass #1):
+        // top-lit sheen into a soft bottom darken so the slab reads as curved
+        // glass, a bright rim, an inset highlight line, and an elevation that
+        // lifts with a bright outer bloom on focus (pass #2). It is baked, not a
+        // backdrop blur, so it survives the TV engine; the preview shows it full.
+        function glassSurface(focused, radius) {
+          return {
+            borderRadius: radius != null ? radius : 32,
+            backgroundColor: focused ? "rgba(40,52,72,0.94)" : "rgba(16,21,32,0.72)",
             backgroundImage: focused ?
-              "linear-gradient(180deg, rgba(255,255,255,0.20), rgba(255,255,255,0.06))" :
-              "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01))",
-            border: "1px solid " + (focused ? "rgba(255,255,255,0.40)" : "rgba(255,255,255,0.09)"),
-            boxShadow: focused ? "0 24px 52px rgba(0,0,0,0.62)" : "0 10px 24px rgba(0,0,0,0.34)",
-            overflow: "hidden",
-            transition: "transform 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out",
-            transform: focused ? "scale(1.03)" : "scale(1)"
-          });
+              "linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08) 42%, rgba(0,0,0,0.10))" :
+              "linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.015) 46%, rgba(0,0,0,0.06))",
+            border: "1px solid " + (focused ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.10)"),
+            boxShadow: focused ?
+              "0 34px 70px rgba(0,0,0,0.66), 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.45)" :
+              "0 12px 26px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.12)",
+            transition: "transform 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out",
+            transform: focused ? "scale(1.06)" : "scale(1)"
+          };
+        }
+        function cardStyle(x, y, focused) {
+          var glass = glassSurface(focused, 32);
+          glass.overflow = "hidden";
+          return box(x, y, DOCK_SIZE, DOCK_HEIGHT, glass);
+        }
+        // [custom] A small faux-glass capsule (pass #3) for the between-band
+        // navigation cues: pill radius, translucent fill, inset highlight + lift.
+        function cueCapsule(children) {
+          return h("div", { style: {
+            display: "inline-block", padding: s(9) + " " + s(24),
+            borderRadius: s(24),
+            backgroundColor: "rgba(18,24,36,0.55)",
+            border: "1px solid rgba(255,255,255,0.14)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 22px rgba(0,0,0,0.34)",
+            fontSize: s(18), lineHeight: s(22), fontWeight: "600",
+            letterSpacing: s(1.3), color: "rgba(226,232,240,0.9)"
+          } }, children);
         }
 
         function overlayCell(app, selected, index, x, y, cellW) {
@@ -2379,12 +2403,14 @@
             attrs: { "data-clock": "true" },
             style: box(1280, 50, 528, 72, {
               textAlign: "right", fontSize: 64, lineHeight: 68,
-              fontWeight: "300", letterSpacing: s(-1.5)
+              fontWeight: "400", letterSpacing: s(-1.5),
+              textShadow: "0 2px 20px rgba(0,0,0,0.5)"
             })
           }, clockChildren),
           h("div", { style: box(1280, 122, 528, 24, {
             textAlign: "right", fontSize: 16, lineHeight: 22,
-            color: "#7c8aa3", fontWeight: "600", letterSpacing: s(2)
+            color: "#c4d0e3", fontWeight: "600", letterSpacing: s(2),
+            textShadow: "0 1px 10px rgba(0,0,0,0.5)"
           }) }, [dateText])
         ]);
 
@@ -2405,6 +2431,7 @@
               fontSize: 84, lineHeight: 92, fontWeight: "600",
               letterSpacing: s(-2),
               color: live ? "#f8fafc" : "#dce4f2",
+              textShadow: "0 2px 24px rgba(0,0,0,0.55)",
               whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
             }) }, [heroTitle]));
             // [custom] connected / no-signal status and "Press OK" cue removed;
@@ -2592,27 +2619,27 @@
           (this.toast && nowCue < this.toastUntil)
         );
         // [custom] inputs is the bottom band now; this cue points UP to apps.
-        nodes.push(h("div", { style: box(0, 1146, 1920, 26, {
-          textAlign: "center", fontSize: 15, lineHeight: 26, fontWeight: "500",
-          letterSpacing: s(1.6), color: "rgba(186,200,220,0.54)",
-          opacity: hudActive ? 0 : 1, transition: "opacity 160ms ease-out",
-          pointerEvents: "none"
+        nodes.push(h("div", { style: box(0, 1132, 1920, 44, {
+          textAlign: "center", pointerEvents: "none",
+          opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
-          h("span", { style: { display: "inline-block", position: "relative", top: s(2) } }, ["\u2303"]),
-          "  APPS & SETTINGS"
+          cueCapsule([
+            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
+            "  APPS & SETTINGS"
+          ])
         ]));
 
         // ---- apps row (now the primary / top band) --------------------------
         // [custom] apps moved up to the top band (was 1080); inputs move down.
         var rowY = 0;
         // [custom] apps is the top band now; this cue points DOWN to inputs.
-        nodes.push(h("div", { style: box(0, 1012, 1920, 26, {
-          textAlign: "center", fontSize: 15, lineHeight: 26, fontWeight: "500",
-          letterSpacing: s(1.6), color: "rgba(186,200,220,0.54)",
-          pointerEvents: "none"
+        nodes.push(h("div", { style: box(0, 998, 1920, 44, {
+          textAlign: "center", pointerEvents: "none"
         }) }, [
-          "INPUTS & SOURCES  ",
-          h("span", { style: { display: "inline-block", position: "relative", top: s(-3) } }, ["\u2304"])
+          cueCapsule([
+            "INPUTS & SOURCES  ",
+            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
+          ])
         ]));
 
         var appItems = this.appItems();
@@ -2630,6 +2657,7 @@
             nodes.push(h("div", { style: box(112, rowY + 560, 1560, 96, {
               fontSize: 80, lineHeight: 88, fontWeight: "600",
               letterSpacing: s(-2), color: "#f8fafc",
+              textShadow: "0 2px 24px rgba(0,0,0,0.55)",
               whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
             }) }, [v2Title]));
           }
