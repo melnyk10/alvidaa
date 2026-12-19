@@ -251,7 +251,7 @@
       data: function () {
         return {
           apps: [], sources: [],
-          zone: "apps", dock: 0, app: 0,
+          zone: "apps", dock: 0, app: 0, sys: 0,
           overlay: false, overlayIndex: 0,
           settings: false, settingsPage: "root", settingsIndex: 0,
           nameDraft: "", nameIndex: 0, nameSourceId: null,
@@ -569,6 +569,7 @@
           this.closeSettings();
           this.dock = this.smartIndex();
           this.app = 0;
+          this.sys = 0;
           this.syncArt();
           this.syncTint();
           this.armIdle();
@@ -676,7 +677,8 @@
         appItems: function () {
           // [custom] The apps row is now a full gallery of installed apps
           // (recent-sorted), paged 5 at a time with the edge chevrons; pinned
-          // apps keep a star. Settings & Launcher stay as trailing doors.
+          // apps keep a star. Settings & Launcher moved to their own third band
+          // (see systemItems).
           var items = [];
           var favs = (this.prefs && this.prefs.favorites) || [];
           var apps = this.apps || [];
@@ -700,14 +702,14 @@
               sub: ""
             });
           }
-          items.push({
-            kind: "settings", label: "Settings", glyph: "\u2699", sub: "TV settings"
-          });
-          items.push({
-            kind: "launcher", label: "Launcher", glyph: "\u2630",
-            sub: "Home settings", accent: "#38bdf8"
-          });
           return items;
+        },
+        // [custom] The third band: Settings & Launcher, split off the apps row.
+        systemItems: function () {
+          return [
+            { kind: "settings", label: "Settings", glyph: "\u2699", sub: "TV settings" },
+            { kind: "launcher", label: "Launcher", glyph: "\u2630", sub: "Home settings", accent: "#38bdf8" }
+          ];
         },
         dockStart: function () {
           var n = this.dockItems().length;
@@ -788,6 +790,8 @@
           this.dock = dockLen > 0 ? Math.max(0, Math.min(this.dock, dockLen - 1)) : 0;
           var appLen = this.appItems().length;
           this.app = appLen > 0 ? Math.max(0, Math.min(this.app, appLen - 1)) : 0;
+          var sysLen = this.systemItems().length;
+          this.sys = sysLen > 0 ? Math.max(0, Math.min(this.sys, sysLen - 1)) : 0;
           var overlayLen = this.overlayList().length;
           this.overlayIndex = overlayLen > 0 ? Math.max(0, Math.min(this.overlayIndex, overlayLen - 1)) : 0;
           if (this.settings) {
@@ -1833,6 +1837,17 @@
             this.run(function () { return vm._platform.changeSource(input.sourceId); });
             return;
           }
+          if (this.zone === "system") {
+            var sysItem = this.systemItems()[this.sys];
+            if (!sysItem) return;
+            if (sysItem.kind === "launcher") {
+              this.openLauncherSettings();
+            } else {
+              this.showToast("Opening " + sysItem.label + "\u2026");
+              this.run(function () { return vm._platform.openSettings(); });
+            }
+            return;
+          }
           var item = this.appItems()[this.app];
           if (!item || item.kind === "favorite-pending") return;
           if (item.kind === "app" || item.kind === "favorite") {
@@ -1841,11 +1856,6 @@
             this.run(function () { return vm._platform.launchApp(item.appId); });
           } else if (item.kind === "apps") {
             this.openOverlay();
-          } else if (item.kind === "launcher") {
-            this.openLauncherSettings();
-          } else {
-            this.showToast("Opening " + item.label + "\u2026");
-            this.run(function () { return vm._platform.openSettings(); });
           }
         },
         launchFocused: function () {
@@ -1873,6 +1883,9 @@
           } else if (this.zone === "dock") {
             var input = this.dockItems()[this.dock];
             label = input && this.sourceName(input);
+          } else if (this.zone === "system") {
+            var sysItem = this.systemItems()[this.sys];
+            label = sysItem && sysItem.label;
           } else {
             var item = this.appItems()[this.app];
             label = item && item.label;
@@ -1973,26 +1986,31 @@
               return false;
             }
           }
-          // [custom] apps is the primary (top) band; inputs sit below it, so
-          // Back returns up to apps, Down drops to inputs, Up climbs to apps.
+          // [custom] Three stacked bands: apps (top) → inputs → system (bottom).
+          // Down steps one band down, Up and Back step one band up.
           if (code === keys.BACK || code === keys.RETURN) {
+            if (this.zone === "system") { this.zone = "dock"; this.syncArt(); return true; }
             if (this.zone === "dock") { this.zone = "apps"; this.syncTint(); return true; }
             return false;
           }
           if (code === keys.ENTER) { this.activate(); return true; }
           if (code === keys.DOWN) {
             if (this.zone === "apps") { this.zone = "dock"; this.syncArt(); return true; }
+            if (this.zone === "dock") { this.zone = "system"; this.syncTint(); return true; }
             return false;
           }
           if (code === keys.UP) {
+            if (this.zone === "system") { this.zone = "dock"; this.syncArt(); return true; }
             if (this.zone === "dock") { this.zone = "apps"; this.syncTint(); return true; }
             return false;
           }
           if (code === keys.LEFT) {
             if (this.zone === "dock") this.dock--;
+            else if (this.zone === "system") this.sys--;
             else this.app--;
           } else if (code === keys.RIGHT) {
             if (this.zone === "dock") this.dock++;
+            else if (this.zone === "system") this.sys++;
             else this.app++;
           } else return false;
           this.clamp();
@@ -2630,14 +2648,24 @@
           (this.autoSwitchAt && this.autoSwitchAt > nowCue && this.autoSwitchId != null) ||
           (this.toast && nowCue < this.toastUntil)
         );
-        // [custom] inputs is the bottom band now; this cue points UP to apps.
+        // [custom] inputs is the middle band; this cue points UP to apps.
         nodes.push(h("div", { style: box(0, 1132, 1920, 44, {
           textAlign: "center", pointerEvents: "none",
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  APPS & SETTINGS"
+            "  APPS"
+          ])
+        ]));
+        // [custom] and this cue points DOWN to the system band (Settings & Launcher).
+        nodes.push(h("div", { style: box(0, 2078, 1920, 44, {
+          textAlign: "center", pointerEvents: "none",
+          opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
+        }) }, [
+          cueCapsule([
+            "SETTINGS  ",
+            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
           ])
         ]));
 
@@ -2797,10 +2825,93 @@
           }) }, ["\u203a"]));
         }
 
+        // ---- system row (Settings & Launcher): the third / bottom band ------
+        // [custom] split off the apps row; reached by stepping Down past inputs.
+        var sysY = 2160;
+        // Up-cue points back to the inputs band.
+        nodes.push(h("div", { style: box(0, sysY + 52, 1920, 44, {
+          textAlign: "center", pointerEvents: "none"
+        }) }, [
+          cueCapsule([
+            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
+            "  INPUTS & SOURCES"
+          ])
+        ]));
+        var sysItems = this.systemItems();
+        if (this.zone === "system") {
+          var sysFocus = sysItems[this.sys];
+          if (sysFocus) {
+            nodes.push(h("div", { style: box(112, sysY + 560, 1560, 96, {
+              fontSize: 80, lineHeight: 88, fontWeight: "600",
+              letterSpacing: s(-2), color: "#f8fafc",
+              textShadow: "0 2px 24px rgba(0,0,0,0.55)",
+              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
+            }) }, [sysFocus.kind === "launcher" ? "Home Settings" : "TV Settings"]));
+          }
+        }
+        for (var si = 0; si < sysItems.length; si++) {
+          var sItem = sysItems[si];
+          var sFocused = vm.zone === "system" && vm.sys === si;
+          var sX = 112 + si * (DOCK_SIZE + DOCK_GAP);
+          var sKids = [];
+          if (sFocused) {
+            sKids.push(specularEdge(DOCK_SIZE, 28, 0.55));
+            sKids.push(h("div", { style: box(0, 0, DOCK_SIZE, 196, {
+              pointerEvents: "none",
+              backgroundImage: "radial-gradient(circle at 50% 46%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%)"
+            }) }));
+          }
+          var sDoorPng = vm.doorArtPng(sItem.kind);
+          if (sDoorPng) {
+            sKids.push(h("div", {
+              attrs: { "data-door-art": sItem.kind },
+              style: box(30, 24, 260, 144, {
+                backgroundImage: "url(" + JSON.stringify(sDoorPng) + ")",
+                backgroundSize: "contain", backgroundPosition: "center",
+                backgroundRepeat: "no-repeat",
+                opacity: sFocused ? 1 : 0.80, transition: "opacity 160ms ease-out"
+              })
+            }));
+          } else {
+            sKids.push(h("div", { style: box(0, 62, DOCK_SIZE, 66, {
+              fontSize: 56, lineHeight: 66, textAlign: "center",
+              color: sItem.accent || (sFocused ? "#ffffff" : "#cbd5e1")
+            }) }, [sItem.glyph]));
+          }
+          sKids.push(h("div", { style: box(24, DOCK_HEIGHT - 70, DOCK_SIZE - 48, 32, {
+            fontSize: 22, lineHeight: 32, textAlign: "left",
+            fontWeight: sFocused ? "600" : "500",
+            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+            color: sFocused ? "#ffffff" : "#b4c1d8"
+          }) }, [sItem.label]));
+          if (sItem.sub) {
+            sKids.push(h("div", { style: box(24, DOCK_HEIGHT - 40, DOCK_SIZE - 48, 24, {
+              fontSize: 17, lineHeight: 24, textAlign: "left",
+              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+              color: sItem.kind === "launcher" && sFocused ? "#7dd3fc" : "#8c9bb5"
+            }) }, [sItem.sub]));
+          }
+          if (sItem.kind === "launcher") {
+            sKids.push(h("div", { style: box(28, DOCK_HEIGHT - 9, sFocused ? 44 : 22, 3, {
+              borderRadius: 2, backgroundColor: sFocused ? "#38bdf8" : "rgba(56,189,248,0.42)",
+              transition: "width 160ms ease-out, background-color 160ms ease-out"
+            }) }));
+          }
+          nodes.push(h("div", {
+            attrs: { role: "button", "aria-label": sItem.label, tabindex: sFocused ? "0" : "-1" },
+            style: cardStyle(sX, sysY + 714, sFocused),
+            on: { click: function (index) {
+              return function () { vm.zone = "system"; vm.sys = index; vm.activate(); };
+            }(si) }
+          }, sKids));
+        }
+
+        var panY = this.zone === "system" ? -2160 * scale :
+          this.zone === "dock" ? -1080 * scale : 0;
         var stage = h("div", { style: {
           position: "absolute", left: "0", top: "0", width: "100%",
-          height: 2160 * scale + "px",
-          transform: "translateY(" + (this.zone === "dock" ? -1080 * scale : 0) + "px)",
+          height: 3240 * scale + "px",
+          transform: "translateY(" + panY + "px)",
           transition: reduceMotion ? "none" : "transform 350ms ease-out"
         } }, nodes);
 
