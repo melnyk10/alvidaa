@@ -2463,9 +2463,9 @@
 
         var dock = this.dockItems(), start = this.dockStart();
         var end = Math.min(dock.length, start + DOCK_PAGE);
-        // [custom] section eyebrow restored above the hero (the "n of m" counter
-        // stays gone; the edge chevrons signal that more inputs sit off-screen).
-        nodes.push(label(112, 1580, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
+        // [custom] section eyebrow restored just above the inputs row (the "n of m"
+        // counter stays gone; the edge chevrons signal more inputs off-screen).
+        nodes.push(label(112, 1756, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2696,9 +2696,9 @@
           }
         }
 
-        // [custom] section eyebrow restored above the hero (the "n of m" meta
-        // stays gone; the edge chevrons signal overflow).
-        nodes.push(label(112, rowY + 500, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
+        // [custom] section eyebrow restored just above the apps row (the "n of m"
+        // meta stays gone; the edge chevrons signal overflow).
+        nodes.push(label(112, rowY + 676, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2814,7 +2814,7 @@
             "  INPUTS & SOURCES"
           ])
         ]));
-        nodes.push(label(112, sysY + 500, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, sysY + 676, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
         var sysItems = this.systemItems();
