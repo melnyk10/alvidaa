@@ -1088,6 +1088,16 @@
           var src = root.AlvidaaNativeVideoWallpaper;
           return typeof src === "string" && src ? src : "";
         },
+        // [custom] Honour Reduce Motion (ACCESS-04): the build may set a flag,
+        // else fall back to the OS media query. When on, render() drops the
+        // focus zoom and the band pan, and shows the still wallpaper, keeping
+        // focus visible through the rim, brightness and shadow alone.
+        reduceMotion: function () {
+          if (typeof root.AlvidaaReduceMotion === "boolean") return root.AlvidaaReduceMotion;
+          try {
+            return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          } catch (_) { return false; }
+        },
         cycleWallpaper: function (dir) {
           var choices = this.wallpaperChoices();
           var cur = (this.prefs && this.prefs.wallpaper) || choices[0];
@@ -1994,6 +2004,7 @@
       render: function (h) {
         var vm = this;
         var scale = (this.width || 1920) / 1920;
+        var reduceMotion = this.reduceMotion();
         var days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
         var months = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
           "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
@@ -2216,8 +2227,9 @@
             boxShadow: focused ?
               "0 34px 70px rgba(0,0,0,0.66), 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.45)" :
               "0 12px 26px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.12)",
-            transition: "transform 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out",
-            transform: focused ? "scale(1.06)" : "scale(1)"
+            transition: reduceMotion ? "none" :
+              "transform 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out",
+            transform: (focused && !reduceMotion) ? "scale(1.06)" : "scale(1)"
           };
         }
         function cardStyle(x, y, focused) {
@@ -2704,10 +2716,12 @@
               // backgroundImage, never <img> — Cobalt fails to paint cached icons on <img>.
               children.push(h("div", {
                 style: box((DOCK_SIZE - 108) / 2, 40, 108, 108, {
-                  borderRadius: 26, overflow: "hidden",
+                  borderRadius: 28, overflow: "hidden",
                   backgroundColor: "rgba(9,13,22,0.56)",
-                  border: "1px solid " + (appFocused ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.10)"),
-                  boxShadow: appFocused ? "0 12px 28px rgba(0,0,0,0.48)" : "0 8px 18px rgba(0,0,0,0.32)"
+                  border: "1px solid " + (appFocused ? "rgba(255,255,255,0.30)" : "rgba(255,255,255,0.10)"),
+                  boxShadow: appFocused ?
+                    "0 12px 28px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.28)" :
+                    "0 8px 18px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16)"
                 })
               }, [
                 h("div", {
@@ -2750,10 +2764,10 @@
             color: appFocused ? "#ffffff" : "#b4c1d8"
           }) }, [item.label]));
           if (item.sub) {
-            children.push(h("div", { style: box(24, DOCK_HEIGHT - 38, DOCK_SIZE - 48, 22, {
-              fontSize: 15, lineHeight: 22, textAlign: "left",
+            children.push(h("div", { style: box(24, DOCK_HEIGHT - 40, DOCK_SIZE - 48, 24, {
+              fontSize: 17, lineHeight: 24, textAlign: "left",
               whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-              color: item.kind === "launcher" && appFocused ? "#7dd3fc" : "#64748b"
+              color: item.kind === "launcher" && appFocused ? "#7dd3fc" : "#8c9bb5"
             }) }, [item.sub]));
           }
           if (item.kind === "launcher") {
@@ -2787,7 +2801,7 @@
           position: "absolute", left: "0", top: "0", width: "100%",
           height: 2160 * scale + "px",
           transform: "translateY(" + (this.zone === "dock" ? -1080 * scale : 0) + "px)",
-          transition: "transform 350ms ease-out"
+          transition: reduceMotion ? "none" : "transform 350ms ease-out"
         } }, nodes);
 
         var wallpaper = this.activeWallpaper();
@@ -2826,7 +2840,7 @@
         }
 
         var layers = [
-          videoWall ? h("video", {
+          (videoWall && !reduceMotion) ? h("video", {
             attrs: {
               src: videoWall, autoplay: "autoplay", loop: "loop", muted: "muted",
               playsinline: "playsinline", poster: wallpaper || "",
