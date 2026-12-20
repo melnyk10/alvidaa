@@ -189,7 +189,7 @@ test('app overlay pages, launches and clamps at both ends', () => {
   v.app = 0;
   v.handleKey(k.ENTER);
   assert.equal(v.overlay, false);
-  assert.match(v.toast, /No apps reported/);
+  assert.match(v.toast, /Застосунків не знайдено/);
   v.stop();
 });
 
@@ -200,14 +200,14 @@ test('failed actions surface in the toast HUD instead of throwing', () => {
   v.zone = 'dock';
   v.dock = 0;
   v.activate();
-  assert.match(v.toast, /Action failed: input busy/);
+  assert.match(v.toast, /Не вдалося: input busy/);
   assert.ok(v.toastUntil > Date.now());
   v._platform.openSettings = () => Promise.reject(new Error('denied'));
   v.zone = 'apps';
   v.app = 1;
   v.activate();
   return Promise.resolve().then(() => {
-    assert.match(v.toast, /Action failed: denied/);
+    assert.match(v.toast, /Не вдалося: denied/);
     v.stop();
   });
 });
@@ -260,7 +260,7 @@ test('toast HUD manages timing, expiry, and floating glass pill presentation', (
   // openOverlay with no apps triggers a toast
   v.apps = [];
   v.openOverlay();
-  assert.equal(v.toast, 'No apps reported');
+  assert.equal(v.toast, 'Застосунків не знайдено');
   assert.equal(v.overlay, false);
 
   v.stop();
@@ -352,15 +352,15 @@ test('render keeps the dock design, scales it and never loads the open web', () 
   const tree = draw();
   const flat = flatten(tree);
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('INPUTS & SOURCES'));
-  assert.ok(texts.includes('APPS'));
+  assert.ok(texts.includes('ВХОДИ ТА ДЖЕРЕЛА'));
+  assert.ok(texts.includes('ЗАСТОСУНКИ'));
   assert.ok(texts.includes('Apps'));
-  assert.ok(texts.includes('Settings'));
+  assert.ok(texts.includes('Налаштування'));
   assert.ok(texts.includes('TV'));
   assert.ok(texts.includes('connected'));
   assert.equal(flat.filter(n => ['canvas', 'iframe', 'img', 'script'].includes(n.tag)).length, 0);
   const scale = 1280 / 1920;
-  const title = flat.find(n => (n.children || []).includes('INPUTS & SOURCES'));
+  const title = flat.find(n => (n.children || []).includes('ВХОДИ ТА ДЖЕРЕЛА'));
   assert.equal(title.data.style.fontSize, 16 * scale + 'px');
   // Lengths scale with the viewport; font weights must not.
   assert.equal(title.data.style.lineHeight, 20 * scale + 'px');
@@ -402,7 +402,7 @@ test('the apps row pans into view and the overlay paints local icons only', () =
   const urls = images.map(n => n.data.style.backgroundImage).filter(value => value.indexOf('url(') === 0);
   assert.deepEqual(urls, ['url("file:///hisenseUI/var/local/storeAppIcon/netflix.png")']);
   assert.ok(overlay.some(n => (n.children || []).includes('Netflix')));
-  assert.ok(overlay.some(n => (n.children || []).includes('OK to open · BACK to close')));
+  assert.ok(overlay.some(n => (n.children || []).includes('OK: відкрити · Назад: закрити')));
   // Plex has only a remote icon, so it falls back to its brand colour rather
   // than a random hue, and never fetches the remote URL.
   const plexBadge = overlay.find(n => n.data && n.data.style &&
@@ -620,10 +620,10 @@ test('favorites: empty favorites keeps the [Apps, Settings, Launcher] doors', ()
   assert.equal(items[0].kind, 'apps');
   assert.equal(items[0].label, 'Apps');
   assert.equal(items[1].kind, 'settings');
-  assert.equal(items[1].label, 'Settings');
+  assert.equal(items[1].label, 'Налаштування');
   assert.equal(items[2].kind, 'launcher');
-  assert.equal(items[2].label, 'Launcher');
-  assert.equal(items[2].sub, 'Home settings');
+  assert.equal(items[2].label, 'Головний екран');
+  assert.equal(items[2].sub, 'налаштування головного екрана');
   v.stop();
 });
 
@@ -685,7 +685,7 @@ test('favorites: activating favorite directly launches app without opening overl
   v.activate();
   assert.deepEqual(f.calls.at(-1), ['launch', '2']);
   assert.equal(v.overlay, false);
-  assert.match(v.toast, /Opening Plex/);
+  assert.match(v.toast, /Відкриваємо Plex/);
 
   // Focus Apps tile
   v.app = 1; // Apps
@@ -697,7 +697,7 @@ test('favorites: activating favorite directly launches app without opening overl
   v.app = 2; // Settings
   v.activate();
   assert.deepEqual(f.calls.at(-1), ['settings']);
-  assert.match(v.toast, /Opening Settings/);
+  assert.match(v.toast, /Відкриваємо налаштування ТВ/);
   v.stop();
 });
 
@@ -787,7 +787,7 @@ test('auto-switch: starts 3500ms countdown when exactly one live input and fires
   const hud = flat.find(n => n.data && n.data.attrs && n.data.attrs.role === 'status');
   assert.ok(hud);
   assert.equal(hud.data.style.opacity, 1);
-  assert.match(hud.children[0], /Switching to PlayStation 5 in \d+s - press any key to stay/);
+  assert.match(hud.children[0], /Перемикаємо на PlayStation 5 через \d+ с\. Натисніть будь-яку кнопку, щоб лишитися/);
 
   // Fire timer at zero
   assert.ok(f.timeouts.size > 0, 'auto-switch timeout should be registered');
@@ -827,7 +827,7 @@ test('auto-switch: any handled key cancels countdown and shows toast', () => {
   assert.equal(handled, true);
   assert.equal(v.autoSwitchAt, 0);
   assert.equal(v.autoSwitchId, null);
-  assert.equal(v.toast, 'auto-switch cancelled');
+  assert.equal(v.toast, 'автоперемикання скасовано');
 
   // Verify changeSource was not called
   assert.equal(f.calls.filter(c => c[0] === 'source').length, 0);
@@ -1095,9 +1095,9 @@ test('settings: the Launcher door opens the layer, Back returns to view 2, glass
   const items = v.appItems();
   const door = items.find(i => i.kind === 'launcher');
   assert.ok(door, 'the Launcher door exists in view 2');
-  assert.equal(door.label, 'Launcher');
+  assert.equal(door.label, 'Головний екран');
   assert.equal(door.glyph, '\u2630');
-  assert.equal(door.sub, 'Home settings');
+  assert.equal(door.sub, 'налаштування головного екрана');
   assert.notEqual(door.glyph, items.find(i => i.kind === 'settings').glyph,
     'the two settings doors must not look alike');
   openSettings(v);
@@ -1108,10 +1108,10 @@ test('settings: the Launcher door opens the layer, Back returns to view 2, glass
   assert.ok(flat.find(n => n.data && n.data.style &&
     n.data.style.backgroundColor === 'rgba(3,5,9,0.86)'), 'modal dark glass renders');
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('HOME SETTINGS'));
-  assert.ok(texts.includes('Auto-switch on boot'));
+  assert.ok(texts.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'));
+  assert.ok(texts.includes('Автоперемикання під час увімкнення'));
   assert.ok(texts.includes('Inputs'));
-  assert.ok(texts.includes('Home settings'), 'the door itself is on the row behind the glass');
+  assert.ok(texts.includes('налаштування головного екрана'), 'the door itself is on the row behind the glass');
   v.handleKey(k.BACK);
   assert.equal(v.settings, false);
   assert.equal(v.zone, 'apps', 'Back closes the layer and stays in view 2');
@@ -1125,14 +1125,14 @@ test('settings: auto-switch toggle writes real booleans and the row follows', ()
   v.start();
   openSettings(v);
   assert.equal(v.settingsRows()[0].kind, 'autoswitch');
-  assert.equal(v.settingsRows()[0].value, 'off');
+  assert.equal(v.settingsRows()[0].value, 'вимк.');
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_auto_switch'), 'true', 'stored as a real JSON boolean');
   assert.equal(v.prefs.autoSwitch, true);
-  assert.equal(v.settingsRows()[0].value, 'on');
+  assert.equal(v.settingsRows()[0].value, 'увімк.');
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_auto_switch'), 'false');
-  assert.equal(v.settingsRows()[0].value, 'off');
+  assert.equal(v.settingsRows()[0].value, 'вимк.');
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_auto_switch'), 'true', 'Left/Right changes the value too');
   v.handleKey(k.LEFT);
@@ -1145,21 +1145,21 @@ test('settings: hiding an app writes the hidden list and the overlay loses it im
   v.start();
   openSettings(v);
   assert.equal(v.settingsRows()[1].kind, 'open-apps');
-  assert.equal(v.settingsRows()[1].sub, '2 shown, 0 hidden');
+  assert.equal(v.settingsRows()[1].sub, '2 показано, 0 приховано');
   v.handleKey(k.DOWN);
   v.handleKey(k.ENTER); // apps page
   assert.equal(v.settingsPage, 'apps');
   assert.equal(v.settingsRows().length, 2);
   assert.equal(v.settingsRows()[0].label, 'Netflix');
-  assert.equal(v.settingsRows()[0].value, 'shown');
+  assert.equal(v.settingsRows()[0].value, 'показано');
   v.handleKey(k.ENTER); // hide Netflix
   assert.equal(f.store.get('alvidaa_hidden_apps'), '["1"]');
   assert.deepEqual(v.apps.map(a => a.appId), ['2'],
     'the filtered overlay list updates without a restart');
-  assert.equal(v.settingsRows()[0].value, 'hidden');
+  assert.equal(v.settingsRows()[0].value, 'приховано');
   v.handleKey(k.BACK); // root
   assert.equal(v.settingsPage, 'root');
-  assert.equal(v.settingsRows()[1].sub, '1 shown, 1 hidden', 'the root sub-label follows');
+  assert.equal(v.settingsRows()[1].sub, '1 показано, 1 приховано', 'the root sub-label follows');
   v.handleKey(k.DOWN);
   v.handleKey(k.ENTER); // apps page again
   v.handleKey(k.ENTER); // unhide
@@ -1227,7 +1227,7 @@ test('settings: the keyboard renames an input and the dock labels follow', () =>
   v.nameIndex = 39; v.handleKey(k.ENTER); // DONE
   assert.equal(v.settingsPage, 'inputs');
   assert.equal(f.store.get('alvidaa_custom_names'), '{"HDMI2":"PS5"}');
-  assert.equal(v.settingsRows()[1].value, 'custom');
+  assert.equal(v.settingsRows()[1].value, 'своя назва');
   assert.equal(v.settingsRows().length, 5, 'a Reset row appeared under the renamed input');
   assert.equal(v.sourceName(v.sources[1]), 'PS5');
   v.zone = 'dock';
@@ -1247,7 +1247,7 @@ test('settings: a draft that trims to empty deletes the custom name', () => {
   v.handleKey(k.DOWN);
   v.handleKey(k.DOWN);
   v.handleKey(k.ENTER); // inputs page
-  assert.equal(v.settingsRows()[1].value, 'custom');
+  assert.equal(v.settingsRows()[1].value, 'своя назва');
   v.settingsIndex = 1;
   v.handleKey(k.ENTER); // editor, seeded from the current custom name
   assert.equal(v.settingsPage, 'name');
@@ -1273,7 +1273,7 @@ test('settings: the Reset row clears one custom name', () => {
   v.handleKey(k.ENTER); // inputs page
   assert.equal(v.settingsRows().length, 5);
   assert.equal(v.settingsRows()[2].kind, 'reset-name');
-  assert.equal(v.settingsRows()[2].label, 'Reset name');
+  assert.equal(v.settingsRows()[2].label, 'Скинути назву');
   v.settingsIndex = 2;
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_custom_names'), '{}');
@@ -1311,7 +1311,7 @@ test('settings: the surface renders and navigates with storage absent and writes
   assert.equal(v.settings, true);
   const texts = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })))
     .flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('HOME SETTINGS'));
+  assert.ok(texts.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'));
   v.handleKey(k.ENTER); // toggle auto-switch: silent no-op, no throw
   assert.equal(v.prefs.autoSwitch, false);
   v.handleKey(k.DOWN);
@@ -1365,7 +1365,7 @@ test('settings: the name draft is capped at 24 characters', () => {
   v.nameIndex = 0; // 'A'
   v.handleKey(k.ENTER);
   assert.equal(v.nameDraft.length, 24, 'no character past the cap');
-  assert.match(v.toast, /24 characters max/);
+  assert.match(v.toast, /максимум 24 символи/);
   v.nameIndex = 37; // BACKSPACE still works at the cap
   v.handleKey(k.ENTER);
   assert.equal(v.nameDraft.length, 23);
@@ -1496,7 +1496,7 @@ test('recent ordering: the toggle row turns the feature off and back on', () => 
   openSettings(v);
   const rows = v.settingsRows();
   assert.equal(rows[rows.length - 1].kind, 'recent');
-  assert.equal(rows[rows.length - 1].value, 'off');
+  assert.equal(rows[rows.length - 1].value, 'вимк.');
   v.settingsIndex = rows.length - 1;
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_recent_order'), 'true', 'stored as a real JSON boolean');
@@ -1543,7 +1543,7 @@ test('first frame: the dock paints placeholder tiles at final geometry before th
   let flat = flatten(draw());
   let ph = placeholders(flat);
   assert.equal(ph.length, 5, 'one full page of sculptural placeholders');
-  assert.ok(!texts(flat).includes('no inputs reported'),
+  assert.ok(!texts(flat).includes('входів не знайдено'),
     'pre-payload is not a verdict about the inputs');
   assert.ok(!texts(flat).includes('TV'), 'no real tiles yet');
   const phTile = ph[0].data.style;
@@ -1595,7 +1595,7 @@ test('first frame: the dock paints placeholder tiles at final geometry before th
   deliver({ apps: [], sources: [], errors: [], waiting: false });
   flat = flatten(draw());
   assert.equal(placeholders(flat).length, 0);
-  assert.ok(texts(flat).includes('no inputs reported'));
+  assert.ok(texts(flat).includes('входів не знайдено'));
   v.stop();
 });
 
@@ -1664,8 +1664,8 @@ test('idle: off by default and the row says so', () => {
   const rows = v.settingsRows();
   const row = rows.find(r => r.kind === 'idle');
   assert.ok(row, 'the Idle screen row exists on the root page');
-  assert.equal(row.label, 'Idle screen');
-  assert.equal(row.value, 'off');
+  assert.equal(row.label, 'Екран очікування');
+  assert.equal(row.value, 'вимк.');
   assert.equal(rows.indexOf(rows.find(r => r.kind === 'recent')), rows.length - 1,
     'the recently-used row stays last');
   v.stop();
@@ -1701,10 +1701,10 @@ test('idle: fades in after the timeout and renders clock, date and nothing else'
   // and text only: no <img>, no SVG data URI (findings 13 section 8).
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes(':'), 'the clock is rendered');
-  assert.ok(texts.some(t => /^[A-Z]+ \u00b7 [A-Z]+ \d+$/.test(t)), 'the date is rendered');
-  assert.equal(texts.includes('INPUTS & SOURCES'), false, 'no dock chrome');
-  assert.equal(texts.includes('LIVE') || texts.includes('STANDBY'), false, 'no dock tiles');
-  assert.equal(texts.includes('APPS'), false, 'no apps row');
+  assert.ok(texts.some(t => /^[А-ЯІЇЄҐ’]+ \u00b7 \d+ [А-ЯІЇЄҐ]+$/.test(t)), 'the date is rendered');
+  assert.equal(texts.includes('ВХОДИ ТА ДЖЕРЕЛА'), false, 'no dock chrome');
+  assert.equal(texts.includes('СИГНАЛ') || texts.includes('STANDBY'), false, 'no dock tiles');
+  assert.equal(texts.includes('ЗАСТОСУНКИ'), false, 'no apps row');
   assert.equal(flat.some(n => n.data && n.data.attrs && n.data.attrs.role === 'status'),
     false, 'no HUD pill');
   assert.equal(flat.filter(n => n.tag === 'img').length, 0, 'no images');
@@ -1800,15 +1800,15 @@ test('idle: the setting round-trips through the settings row', () => {
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_idle_minutes'), '1', 'stored as a JSON number');
   assert.equal(v.prefs.idleMinutes, 1);
-  assert.equal(v.settingsRows()[idleIdx].value, '1 min');
+  assert.equal(v.settingsRows()[idleIdx].value, '1 хв');
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_idle_minutes'), '5');
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_idle_minutes'), '15');
-  assert.equal(v.settingsRows()[idleIdx].value, '15 min');
+  assert.equal(v.settingsRows()[idleIdx].value, '15 хв');
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_idle_minutes'), '0', '15 wraps to off');
-  assert.equal(v.settingsRows()[idleIdx].value, 'off');
+  assert.equal(v.settingsRows()[idleIdx].value, 'вимк.');
   v.handleKey(k.LEFT);
   assert.equal(f.store.get('alvidaa_idle_minutes'), '15', 'Left steps back');
   assert.ok(v.idleAt > Date.now(), 'the armed deadline follows the setting');
@@ -1847,7 +1847,7 @@ test('groups: unset config keeps the flat grid exactly as before', () => {
   assert.equal(v.overlayList(), v.apps, 'the shown list is the app list itself');
   const texts = flatten(f.component.render.call(v, (tag, data, children) =>
     ({ tag, data, children }))).flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.equal(texts.includes('Other apps'), false, 'no catch-all header on the flat grid');
+  assert.equal(texts.includes('Інші застосунки'), false, 'no catch-all header on the flat grid');
   v.stop();
 });
 
@@ -1862,7 +1862,7 @@ test('groups: rendering follows the config array with an Other apps catch-all', 
   const draw = () => f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
   const texts = flatten(draw()).flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes('Media'), 'the configured group renders its header');
-  assert.ok(texts.includes('Other apps'), 'the long tail gets a home without curation');
+  assert.ok(texts.includes('Інші застосунки'), 'the long tail gets a home without curation');
   assert.equal(texts.includes('Games'), false,
     'a group whose apps all fail to resolve renders nothing, not an empty header');
   assert.ok(texts.includes('Netflix') && texts.includes('Plex'));
@@ -1882,7 +1882,7 @@ test('groups: ordering follows the config array, against the vendor order', () =
     'the group lists Plex before Netflix because the config says so');
   const texts = flatten(f.component.render.call(v, (tag, data, children) =>
     ({ tag, data, children }))).flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.equal(texts.includes('Other apps'), false,
+  assert.equal(texts.includes('Інші застосунки'), false,
     'every app is claimed, so there is no catch-all');
   v.stop();
 });
@@ -2108,9 +2108,9 @@ test('overlay visual: the header carries focused title, section badge, count and
   const panel = overlayPanelOf(f, v);
   const texts = flatten(panel).flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes('App 0'), 'the focused app names the editorial header');
-  assert.ok(texts.includes('APPS'), 'the section pill reads APPS in flat mode');
-  assert.ok(texts.includes('1 of 12 apps'), 'the position and total count ride in the header');
-  const hint = flatten(panel).find(n => (n.children || []).includes('OK to open \u00b7 BACK to close'));
+  assert.ok(texts.includes('ЗАСТОСУНКИ'), 'the section pill reads APPS in flat mode');
+  assert.ok(texts.includes('1 з 12'), 'the position and total count ride in the header');
+  const hint = flatten(panel).find(n => (n.children || []).includes('OK: відкрити · Назад: закрити'));
   assert.ok(hint, 'the hint pill renders');
   assert.equal(hint.data.style.borderRadius, '18px', 'framed as a subtle glass pill');
   // Grouped mode names the focused section in the section pill.
@@ -2122,7 +2122,7 @@ test('overlay visual: the header carries focused title, section badge, count and
   w.overlayIndex = 2; // c, in Games
   const gTexts = flatten(overlayPanelOf(g, w)).flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(gTexts.includes('Games'), 'the focused group names the section pill');
-  assert.ok(gTexts.includes('3 of 4 apps'), 'the counter reflects the full shown list');
+  assert.ok(gTexts.includes('3 з 4'), 'the counter reflects the full shown list');
   v.stop(); w.stop();
 });
 
@@ -2225,7 +2225,7 @@ test('view 2 pages horizontally so 5 favorites + 3 doors never clip past 1920px'
   assert.equal(v.appStart(), 3);
   const lastPage = rowButtons();
   assert.equal(lastPage.length, 5);
-  assert.equal(lastPage[4].data.attrs['aria-label'], 'Launcher', 'Launcher door is visible on the final page');
+  assert.equal(lastPage[4].data.attrs['aria-label'], 'Головний екран', 'Launcher door is visible on the final page');
   assert.ok(lastPage.every(b => px(b.data.style.left) + px(b.data.style.width) <= 1808));
   v.stop();
 });
@@ -2262,12 +2262,12 @@ test('clock format: toggles 24-hour / 12-hour in Home settings and formats heade
   openSettings(v);
   const idx = v.settingsRows().findIndex(r => r.kind === 'clock12h');
   assert.ok(idx > 0, 'Clock format row exists on root settings page');
-  assert.equal(v.settingsRows()[idx].value, '24-hour');
+  assert.equal(v.settingsRows()[idx].value, '24 год');
   v.settingsIndex = idx;
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_clock_12h'), 'true');
-  assert.equal(v.settingsRows()[idx].value, '12-hour');
-  assert.deepEqual(Object.assign({}, v.clockParts()), { h: '1', m: '05', ampm: 'PM' });
+  assert.equal(v.settingsRows()[idx].value, '12 год');
+  assert.deepEqual(Object.assign({}, v.clockParts()), { h: '1', m: '05', ampm: 'пп' });
   const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
   assert.equal(flat.filter(n => n.data && n.data.style &&
     String(n.data.style.border || '').includes('2px solid #ffffff')).length, 0,
@@ -2336,7 +2336,7 @@ test('backdrop switcher: cycles bundled gallery wallpapers and minimal dark in H
   assert.equal(v.settingsRows()[idx].value, 'Obsidian Waves');
   assert.equal(v.activeWallpaper(), 'data:image/jpeg;base64,WAVES');
   v.handleKey(k.RIGHT);
-  assert.equal(v.settingsRows()[idx].value, 'Minimal Dark');
+  assert.equal(v.settingsRows()[idx].value, 'Темний мінімалізм');
   assert.equal(v.activeWallpaper(), '');
   v.stop();
 });
@@ -2380,14 +2380,14 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   assert.equal(v.settingsPage, 'inputs');
   assert.equal(v.settingsRows().length, 4);
   assert.equal(v.settingsRows()[3].kind, 'open-input-order');
-  assert.equal(v.settingsRows()[3].label, 'Reorder inputs');
+  assert.equal(v.settingsRows()[3].label, 'Змінити порядок входів');
 
   // Hide TV (index 0) and HDMI3 (index 2) via Left/Right; verify last visible input cannot be hidden.
   v.settingsIndex = 0;
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_hidden_inputs'), '["0"]');
   assert.deepEqual(Array.from(v.sources, s => String(s.sourceId)), ['HDMI2', 'HDMI3']);
-  assert.equal(v.settingsRows()[0].value, 'hidden');
+  assert.equal(v.settingsRows()[0].value, 'приховано');
 
   v.settingsIndex = 2;
   v.handleKey(k.RIGHT);
@@ -2396,7 +2396,7 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   v.settingsIndex = 1; // HDMI2 is the sole visible input
   v.handleKey(k.RIGHT);
   assert.deepEqual(Array.from(v.sources, s => String(s.sourceId)), ['HDMI2'], 'last visible input stays shown');
-  assert.equal(v.toast, 'keep at least one input');
+  assert.equal(v.toast, 'має лишитися хоча б один вхід');
 
   // Unhide HDMI3 so two inputs are visible again.
   v.settingsIndex = 2;
@@ -2409,13 +2409,13 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   assert.equal(v.settingsPage, 'input-order');
   assert.equal(v.settingsRows().length, 3, 'no Reset order row until custom order is saved');
   assert.equal(v.settingsRows()[0].label, '1. TV');
-  assert.equal(v.settingsRows()[0].value, 'hidden');
+  assert.equal(v.settingsRows()[0].value, 'приховано');
   assert.equal(v.settingsRows()[1].value, '\u2039  #2  \u203a');
 
   // OK on an input row in Reorder inputs does not toggle show/hide.
   v.settingsIndex = 0;
   v.handleKey(k.ENTER);
-  assert.equal(v.settingsRows()[0].value, 'hidden', 'OK is a no-op on reorder items');
+  assert.equal(v.settingsRows()[0].value, 'приховано', 'OK is a no-op on reorder items');
   assert.deepEqual(Array.from(v.sources, s => String(s.sourceId)), ['HDMI2', 'HDMI3']);
 
   // Reorder with Left/Right: move HDMI3 (index 2) left twice -> index 1 -> index 0; focus tracks moved item.
@@ -2436,8 +2436,8 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   // Render REORDER INPUTS panel cleanly.
   const texts = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })))
     .flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('REORDER INPUTS'));
-  assert.ok(texts.includes('Reset order'));
+  assert.ok(texts.includes('ПОРЯДОК ВХОДІВ'));
+  assert.ok(texts.includes('Скинути порядок'));
 
   // Activate Reset order row.
   v.settingsIndex = 3;
@@ -2452,7 +2452,7 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   v.handleKey(k.BACK);
   assert.equal(v.settingsPage, 'root');
   const updatedRoot = v.settingsRows().find(r => r.kind === 'open-inputs');
-  assert.equal(updatedRoot.sub, '2 shown, 1 hidden');
+  assert.equal(updatedRoot.sub, '2 показано, 1 приховано');
   v.stop();
 });
 
@@ -2473,7 +2473,7 @@ test('signal detection: supports SDK camelCase hasSignal/isSignal and ORs snake_
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes('4 live'), 'all 4 signal conventions count toward live inputs');
   assert.ok(texts.includes('connected'), 'focused PlayStation 5 renders as connected');
-  assert.equal(texts.filter(t => t === 'LIVE').length, 4, 'all 4 live inputs render LIVE dots');
+  assert.equal(texts.filter(t => t === 'СИГНАЛ').length, 4, 'all 4 live inputs render LIVE dots');
   v.stop();
 });
 
@@ -2531,7 +2531,7 @@ test('default boot input: launches pinned HDMI on boot regardless of signal, aut
   const bootBadges = flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-boot-badge'] === 'true');
   assert.equal(bootBadges.length, 1, 'pinned dock tile renders BOOT badge');
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('boot default'), 'focused hero cue marks boot default');
+  assert.ok(texts.includes('під час увімкнення'), 'focused hero cue marks boot default');
 
   // Subsequent source refresh with changed live signals must NOT cancel a forced boot countdown.
   f.notify()({
@@ -2635,14 +2635,14 @@ test('settings: Default boot input cycles ports, persists alvidaa_boot_input, an
   openSettings(v);
   const idx = v.settingsRows().findIndex(r => r.kind === 'boot-input');
   assert.ok(idx > 0, 'Default boot input row exists in Home Settings');
-  assert.equal(v.settingsRows()[idx].value, 'off');
+  assert.equal(v.settingsRows()[idx].value, 'вимк.');
 
   // Cycle forward: off -> TV (0) -> PlayStation 5 (HDMI2) -> Fire TV Stick (HDMI3) -> off
   v.settingsIndex = idx;
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_boot_input'), '"0"');
   assert.equal(v.settingsRows()[idx].value, 'TV');
-  assert.match(v.settingsRows()[0].sub, /overridden by Default boot input/);
+  assert.match(v.settingsRows()[0].sub, /замість нього діє «Вхід під час увімкнення»/);
 
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_boot_input'), '"HDMI2"');
@@ -2656,15 +2656,15 @@ test('settings: Default boot input cycles ports, persists alvidaa_boot_input, an
   v.settingsPage = 'inputs';
   v.settingsIndex = 0;
   const inputRows = v.settingsRows();
-  assert.equal(inputRows[2].value, 'boot');
-  assert.match(inputRows[2].sub, /boot default/);
+  assert.equal(inputRows[2].value, 'старт');
+  assert.match(inputRows[2].sub, /під час увімкнення/);
 
   // Wrap back to off via Right on root.
   v.settingsPage = 'root';
   v.settingsIndex = idx;
   v.handleKey(k.RIGHT);
   assert.equal(f.store.get('alvidaa_boot_input'), '""');
-  assert.equal(v.settingsRows()[idx].value, 'off');
+  assert.equal(v.settingsRows()[idx].value, 'вимк.');
   v.stop();
 });
 
@@ -2687,7 +2687,7 @@ test('clock: reads the TV wall time from sdk.datetime.getLocalDate UTC fields', 
   assert.equal(v.now.getDay(), 0, 'weekday follows the wall date (a Sunday)');
   assert.deepEqual({ ...v.clockParts() }, { h: '01', m: '02', ampm: '' });
   v.prefs = { clock12h: true };
-  assert.deepEqual({ ...v.clockParts() }, { h: '1', m: '02', ampm: 'AM' });
+  assert.deepEqual({ ...v.clockParts() }, { h: '1', m: '02', ampm: 'дп' });
 });
 
 test('clock: the wall date is used across a day and year boundary', () => {
@@ -2781,7 +2781,7 @@ test('settings: App groups create, rename, member toggle, live overlay update, a
   assert.deepEqual(JSON.parse(f.store.get('alvidaa_groups')), [{ name: 'MEDIA', apps: [] }]);
   assert.equal(v.settingsRows().length, 2);
   assert.equal(v.settingsRows()[1].label, 'MEDIA');
-  assert.equal(v.settingsRows()[1].value, '0 members');
+  assert.equal(v.settingsRows()[1].value, '0 застосунків');
 
   // Open group detail -> Rename group.
   v.settingsIndex = 1;
@@ -2811,14 +2811,14 @@ test('settings: App groups create, rename, member toggle, live overlay update, a
   assert.equal(v.settingsRows().length, 2); // Netflix ('1'), Plex ('2')
   v.settingsIndex = 1; // Plex
   v.handleKey(k.ENTER);
-  assert.equal(v.settingsRows()[1].value, 'member');
+  assert.equal(v.settingsRows()[1].value, 'у групі');
   assert.deepEqual(JSON.parse(f.store.get('alvidaa_groups')), [{ name: 'STREAM', apps: ['2'] }]);
 
   const ovGroups = v.overlayGroups();
   assert.equal(ovGroups.length, 2);
   assert.equal(ovGroups[0].name, 'STREAM');
   assert.deepEqual(Array.from(ovGroups[0].apps, a => a.appId), ['2']);
-  assert.equal(ovGroups[1].name, 'Other apps');
+  assert.equal(ovGroups[1].name, 'Інші застосунки');
   assert.deepEqual(Array.from(ovGroups[1].apps, a => a.appId), ['1']);
 
   // Back -> group (focused on Members), then Delete group -> Cancel keeps group, Confirm deletes only group.
@@ -2859,7 +2859,7 @@ test('settings: App groups enforces 32-group, 80-byte name, 128-member limits an
   v.settingsIndex = 0; // Create group
   v.handleKey(k.ENTER);
   assert.equal(v.settingsPage, 'groups', 'refuses 33rd group');
-  assert.match(v.toast, /groups are full/);
+  assert.match(v.toast, /груп уже максимум/);
 
   // 80-byte UTF-8 name cap on rename.
   v.settingsIndex = 1;
@@ -2869,7 +2869,7 @@ test('settings: App groups enforces 32-group, 80-byte name, 128-member limits an
   v.nameIndex = 0; // 'A'
   v.handleKey(k.ENTER);
   assert.equal(v.nameDraft.length, 80);
-  assert.match(v.toast, /80 bytes max/);
+  assert.match(v.toast, /максимум 80 байтів/);
   v.handleKey(k.BACK);
   assert.equal(v.settingsPage, 'group');
 
@@ -2881,7 +2881,7 @@ test('settings: App groups enforces 32-group, 80-byte name, 128-member limits an
   v.settingsPage = 'group-members';
   v.settingsIndex = 0; // Netflix (not a member yet)
   v.handleKey(k.ENTER);
-  assert.match(v.toast, /group membership is full/);
+  assert.match(v.toast, /у групі вже максимум застосунків/);
   assert.equal(v.savedGroups()[0].apps.length, 128);
 
   // Removing a stale/unavailable member succeeds even when at cap (after 2 live apps: Netflix, Plex).
@@ -3007,7 +3007,7 @@ test('long OK: Hide from Home writes the hidden list; Settings > Apps can reset 
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_hidden_apps'), JSON.stringify(['2']));
   assert.deepEqual([...v.appItems()].map(i => i.appId), ['1']);
-  assert.match(v.toast, /Plex hidden/);
+  assert.match(v.toast, /Plex приховано/);
   assert.equal(f.calls.filter(c => c[0] === 'launch').length, 0, 'hiding never launches');
 
   v.settings = true;
@@ -3067,7 +3067,7 @@ test('long OK on an input: Move writes the input order, Hide writes the hidden i
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_hidden_inputs'), JSON.stringify(['HDMI2']));
   assert.deepEqual(ids(), ['HDMI3', '0']);
-  assert.match(v.toast, /PlayStation 5 hidden/);
+  assert.match(v.toast, /PlayStation 5 приховано/);
   v.stop();
 });
 
@@ -3084,7 +3084,7 @@ test('long OK: the last input cannot be hidden, and the Settings row has no menu
   v.handleKey(k.DOWN);
   v.handleKey(k.ENTER);
   assert.equal(v.dockItems().length, 1, 'the only input stays');
-  assert.equal(v.toast, 'keep at least one input');
+  assert.equal(v.toast, 'має лишитися хоча б один вхід');
 
   v.zone = 'system';
   v.sys = 1;
@@ -3101,7 +3101,7 @@ test('settings row: square door tiles on the same sliding row', () => {
   v.sys = 1;
   const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
   const tiles = flat.filter(n => n.data && n.data.attrs && n.data.attrs.role === 'button' && /^system-/.test(n.data.key));
-  assert.deepEqual([...tiles].map(t => t.data.attrs['aria-label']), ['Settings', 'Launcher']);
+  assert.deepEqual([...tiles].map(t => t.data.attrs['aria-label']), ['Налаштування', 'Головний екран']);
   assert.ok(tiles.every(t => t.data.style.width === '216px'));
   const ring = flat.find(n => n.data && n.data.key === 'system-ring');
   assert.equal(ring.data.style.transform, 'translate(296px, 0px)');

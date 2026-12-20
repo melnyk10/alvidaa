@@ -18,7 +18,7 @@
     function readList(module, key, argument) {
       var response = sdk.me.req(module).getData(key, argument);
       if (!response || !Array.isArray(response.result)) {
-        throw new Error(module + "." + key + " did not return a list");
+        throw new Error(module + "." + key + " \u043d\u0435 \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0432 \u0441\u043f\u0438\u0441\u043e\u043a");
       }
       return response.result.slice();
     }
@@ -34,9 +34,9 @@
       // Keep the last good list on a failed read, but accept a successful empty
       // list (e.g. all apps removed). One failed service must not hide the other.
       try { apps = readList("app-service", "getCurrentShowApps", "Launcher"); }
-      catch (error) { errors.push("Apps: " + error.message); }
+      catch (error) { errors.push("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438: " + error.message); }
       try { sources = readList("all-inputs", "getAllInputsData"); }
-      catch (error) { errors.push("Inputs: " + error.message); }
+      catch (error) { errors.push("\u0412\u0445\u043e\u0434\u0438: " + error.message); }
       reading = false;
       var wasResuming = resuming;
       resuming = false;
@@ -88,12 +88,12 @@
       },
       launchApp: function (appId) {
         if (!apps.some(function (app) { return app && String(app.appId) === String(appId); })) {
-          throw new Error("App is not in the current native app list");
+          throw new Error("\u0426\u044c\u043e\u0433\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
         }
         var response = sdk.me.req("app-service").getData("getAppInfoByAppId",
           { appId: String(appId), url: "", checkRange: 1 });
         var app = response && response.result;
-        if (!app || String(app.appId) !== String(appId)) throw new Error("App is unavailable or restricted");
+        if (!app || String(app.appId) !== String(appId)) throw new Error("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0438\u0439 \u0430\u0431\u043e \u0437\u0430\u0431\u043b\u043e\u043a\u043e\u0432\u0430\u043d\u0438\u0439");
         // APC owns parental PIN, EULA and hotel-mode checks. Never propagate
         // bypass flags from a UI record or invoke the lower-level app service.
         return sdk.apc.start({ name: app.appName || "", appId: app.appId,
@@ -104,7 +104,7 @@
         var validId = (typeof sourceId === "string" && sourceId.trim() !== "") ||
           (typeof sourceId === "number" && isFinite(sourceId));
         if (!validId || !sources.some(function (source) { return source && source.sourceId === sourceId; })) {
-          throw new Error("Input is not in the current native source list");
+          throw new Error("\u0426\u044c\u043e\u0433\u043e \u0432\u0445\u043e\u0434\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
         }
         return sdk.me.req("all-inputs").invoke("changeSourceTo", sourceId, "launcher");
       }

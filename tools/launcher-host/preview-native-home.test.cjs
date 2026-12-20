@@ -76,7 +76,7 @@ test('renderSnapshot converts the tree into DOM-shaped objects', () => {
   assert.equal(snap.style.backgroundColor, '#07080c');
   assert.ok(snap.children.length >= 4, 'dock, apps row, HUD layers');
   const flat = f.flat();
-  assert.ok(flat.some(n => n.text === 'APPS'), 'text children become text specs');
+  assert.ok(flat.some(n => n.text === 'ЗАСТОСУНКИ'), 'text children become text specs');
   assert.ok(flat.some(n => typeof n.onClick === 'function'), 'on.click survives as onClick');
   const favIcon = flat.find(n => n.attributes && n.attributes['data-favorite-icon'] === 'true');
   assert.ok(favIcon, 'the favorite with an allowlisted icon renders via Cobalt-safe backgroundImage');
@@ -143,11 +143,11 @@ test('ENTER on the Apps tile opens the overlay and BACKSPACE closes it', () => {
   v.handleKey(preview.KEYS.ENTER);
   assert.equal(v.overlay, true);
   const open = flatten(f.snap());
-  assert.ok(open.some(n => n.text === 'OK to open \u00b7 BACK to close'), 'the overlay panel is in the tree');
+  assert.ok(open.some(n => n.text === 'OK: відкрити · Назад: закрити'), 'the overlay panel is in the tree');
   assert.ok(open.some(n => n.text === 'Netflix'), 'fixture app names fill the grid');
   v.handleKey(preview.KEYS.BACK);
   assert.equal(v.overlay, false);
-  assert.ok(!flatten(f.snap()).some(n => n.text === 'OK to open \u00b7 BACK to close'), 'overlay gone from the tree');
+  assert.ok(!flatten(f.snap()).some(n => n.text === 'OK: відкрити · Назад: закрити'), 'overlay gone from the tree');
   v.stop();
 });
 
@@ -215,14 +215,14 @@ test('the fixture carries the groups and non-default prefs the layers need', () 
 
 test('?view=dock is the default: no settings or overlay text in the tree', () => {
   const dock = layerTexts('dock');
-  assert.equal(dock.has('HOME SETTINGS'), false);
+  assert.equal(dock.has('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'), false);
   assert.equal(dock.has('Essentials'), false);
-  assert.equal(dock.has('OK to open \u00b7 BACK to close'), false);
+  assert.equal(dock.has('OK: відкрити · Назад: закрити'), false);
 });
 
 test('?view=overlay renders the grouped apps overlay', () => {
   const overlay = layerTexts('overlay');
-  assert.equal(overlay.has('OK to open \u00b7 BACK to close'), true);
+  assert.equal(overlay.has('OK: відкрити · Назад: закрити'), true);
   // The curated groups render as headers, in config order.
   assert.equal(overlay.has('Essentials'), true);
   assert.equal(overlay.has('Media'), true);
@@ -234,16 +234,16 @@ test('?view=overlay renders the grouped apps overlay', () => {
 
 test('?view=settings shows non-default values, not factory rows', () => {
   const settings = layerTexts('settings');
-  assert.equal(settings.has('HOME SETTINGS'), true);
-  assert.equal(settings.has('on'), true, 'auto-switch reads on, not the default off');
-  assert.equal(settings.has('5 min'), true, 'idle screen reads 5 min, not the default off');
+  assert.equal(settings.has('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'), true);
+  assert.equal(settings.has('увімк.'), true, 'auto-switch reads on, not the default off');
+  assert.equal(settings.has('5 хв'), true, 'idle screen reads 5 min, not the default off');
 });
 
 test('?view=settings-apps shows the app rows with real state', () => {
   const apps = layerTexts('settings-apps');
-  assert.equal(apps.has('APPS'), true);
-  assert.equal(apps.has('shown'), true, 'visible apps carry their shown value');
-  assert.equal(apps.has('hidden'), true, 'filtered apps carry their hidden value');
+  assert.equal(apps.has('ЗАСТОСУНКИ'), true);
+  assert.equal(apps.has('показано'), true, 'visible apps carry their shown value');
+  assert.equal(apps.has('приховано'), true, 'filtered apps carry their hidden value');
   assert.equal(apps.has('★ Netflix'), true, 'the favorite carries its pin marker');
 });
 
@@ -351,14 +351,14 @@ test('--view bakes a layer into the --out snapshot and validates its value', () 
     const overlaySnap = snapshotOf(fs.readFileSync(overlayFile, 'utf8'));
     assert.match(overlaySnap, /<div id="alvidaa-native" style="position: absolute;/);
     assert.ok(overlaySnap.includes('Essentials'), 'the overlay snapshot carries the group headers');
-    assert.ok(overlaySnap.includes('OK to open \u00b7 BACK to close'), 'the overlay snapshot is the overlay layer');
-    assert.ok(!overlaySnap.includes('HOME SETTINGS'), 'the overlay snapshot does not carry the settings layer');
+    assert.ok(overlaySnap.includes('OK: відкрити · Назад: закрити'), 'the overlay snapshot is the overlay layer');
+    assert.ok(!overlaySnap.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'), 'the overlay snapshot does not carry the settings layer');
 
     const settingsFile = path.join(dir, 'settings.html');
     assert.equal(preview.main(['node', 'preview-native-home.cjs', '--view', 'settings', '--out', settingsFile]), preview.EXIT.OK);
     const settingsSnap = snapshotOf(fs.readFileSync(settingsFile, 'utf8'));
-    assert.ok(settingsSnap.includes('HOME SETTINGS'), 'the settings snapshot is the settings layer');
-    assert.ok(settingsSnap.includes('5 min'), 'non-default idle value in the static markup');
+    assert.ok(settingsSnap.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'), 'the settings snapshot is the settings layer');
+    assert.ok(settingsSnap.includes('5 хв'), 'non-default idle value in the static markup');
     assert.ok(!settingsSnap.includes('Essentials'), 'the settings snapshot does not carry the overlay');
 
     assert.throws(() => preview.main(['node', 'preview-native-home.cjs', '--view', 'nonsense']),

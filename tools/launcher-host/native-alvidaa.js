@@ -43,6 +43,8 @@
     cells.push("SPACE", "BACKSPACE", "CLEAR", "DONE");
     return cells;
   })();
+  // What the action cells say on screen; KB_CELLS keeps the ids kbPress uses.
+  var KB_LABELS = { SPACE: "\u041f\u0420\u041e\u0411\u0406\u041b", BACKSPACE: "\u0421\u0422\u0415\u0420\u0422\u0418", CLEAR: "\u041e\u0427\u0418\u0421\u0422\u0418\u0422\u0418", DONE: "\u0413\u041e\u0422\u041e\u0412\u041e" };
   var NAME_MAX = 24;
   var GROUP_MAX = 32;
   var GROUP_NAME_MAX = 80;
@@ -94,6 +96,14 @@
     }
 
     function p2(n) { return (n < 10 ? "0" : "") + n; }
+    // Ukrainian plural forms: one (1, 21, 31...), few (2-4, 22-24...), many (the rest).
+    function plural(n, one, few, many) {
+      var a = Math.abs(n) % 100, b = a % 10;
+      if (a > 10 && a < 20) return many;
+      if (b === 1) return one;
+      if (b >= 2 && b <= 4) return few;
+      return many;
+    }
     // The engine this Home runs in carries no time zone database: its offset is
     // the zone's standard offset all year, so a bare new Date() reads an hour
     // slow whenever daylight saving is in force. The vendor SDK knows the TV's
@@ -720,8 +730,8 @@
         // [custom] The third band: Settings & Launcher, split off the apps row.
         systemItems: function () {
           return [
-            { kind: "settings", label: "Settings", glyph: "\u2699", sub: "TV settings" },
-            { kind: "launcher", label: "Launcher", glyph: "\u2630", sub: "Home settings", accent: "#38bdf8" }
+            { kind: "settings", label: "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f", glyph: "\u2699", sub: "\u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0422\u0412" },
+            { kind: "launcher", label: "\u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d", glyph: "\u2630", sub: "\u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", accent: "#38bdf8" }
           ];
         },
         // The first of the six tiles on screen; focus rides the third slot.
@@ -835,7 +845,7 @@
             this.moveZone = menu.zone;
             this._moveFrom = menu.id;
             this.moving = true;
-            this.showToast("\u2039 \u203a move \u00b7 OK drops \u00b7 Back cancels", 4000);
+            this.showToast("\u2039 \u203a \u043f\u0435\u0440\u0435\u0441\u0443\u043d\u0443\u0442\u0438 \u00b7 OK: \u043f\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438", 4000);
             return;
           }
           if (menu.zone === "dock") {
@@ -846,7 +856,7 @@
             if (!input) return;
             this.toggleInputVisible(input); // refuses to hide the last input
             if (!this.inputVisible(input)) {
-              this.showToast(menu.label + " hidden \u00b7 Home settings \u203a Inputs shows it again", 4000);
+              this.showToast(menu.label + " \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e \u00b7 \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0437\u043d\u043e\u0432\u0443: \u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d \u203a \u0412\u0445\u043e\u0434\u0438", 4000);
             }
             return;
           }
@@ -854,11 +864,11 @@
           if (!app) return;
           var only = this.prefs && this.prefs.onlyApps;
           if (Array.isArray(only) && only.length) {
-            this.showToast("the only-list overrides visibility");
+            this.showToast("\u0434\u0456\u0454 \u0441\u043f\u0438\u0441\u043e\u043a \u00ab\u0422\u0456\u043b\u044c\u043a\u0438 \u0432\u0438\u0431\u0440\u0430\u043d\u0456\u00bb, \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u0442\u0438 \u043d\u0435 \u0432\u0438\u0439\u0434\u0435");
             return;
           }
           this.toggleAppVisible(app);
-          this.showToast(menu.label + " hidden \u00b7 Home settings \u203a Apps shows it again", 4000);
+          this.showToast(menu.label + " \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e \u00b7 \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0437\u043d\u043e\u0432\u0443: \u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d \u203a \u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438", 4000);
         },
         moveItem: function (dir) {
           var key = this.rowIndexKey(this.moveZone);
@@ -933,7 +943,7 @@
           for (var k = 0; k < this.apps.length; k++) {
             if (!claimed[String(this.apps[k].appId)]) rest.push(this.apps[k]);
           }
-          if (rest.length) lists.push({ name: "Other apps", apps: rest });
+          if (rest.length) lists.push({ name: "\u0406\u043d\u0448\u0456 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438", apps: rest });
           return lists.length ? lists : null;
         },
         overlayList: function () {
@@ -1133,7 +1143,7 @@
         },
         bootInputLabel: function () {
           var target = this.prefs && this.prefs.bootInput;
-          if (!target) return "off";
+          if (!target) return "\u0432\u0438\u043c\u043a.";
           var match = this.resolveBootInput();
           return match ? this.cleanDisplayName(this.sourceName(match)) : String(target);
         },
@@ -1196,7 +1206,7 @@
               clearTimeout(this._autoSwitchTimer);
               this._autoSwitchTimer = null;
             }
-            this.showToast("auto-switch cancelled");
+            this.showToast("\u0430\u0432\u0442\u043e\u043f\u0435\u0440\u0435\u043c\u0438\u043a\u0430\u043d\u043d\u044f \u0441\u043a\u0430\u0441\u043e\u0432\u0430\u043d\u043e");
           }
         },
         // --- idle screen (issue #58) -----------------------------------------
@@ -1250,11 +1260,11 @@
         },
         wallpaperLabel: function (id) {
           var key = id || (this.prefs && this.prefs.wallpaper) || "fjord";
-          if (key === "minimal") return "Minimal Dark";
+          if (key === "minimal") return "\u0422\u0435\u043c\u043d\u0438\u0439 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u0456\u0437\u043c";
           var pack = root.AlvidaaNativeWallpapers;
           if (pack && pack.labels && pack.labels[key]) return pack.labels[key];
-          if (key === "waves") return "Obsidian Waves";
-          return "Nordic Fjord";
+          if (key === "waves") return "\u041e\u0431\u0441\u0438\u0434\u0456\u0430\u043d\u043e\u0432\u0456 \u0445\u0432\u0438\u043b\u0456";
+          return "\u041f\u0456\u0432\u043d\u0456\u0447\u043d\u0438\u0439 \u0444\u0456\u043e\u0440\u0434";
         },
         activeWallpaper: function () {
           var key = (this.prefs && this.prefs.wallpaper) || "fjord";
@@ -1296,7 +1306,7 @@
           var hrs = this.now.getHours();
           var mins = p2(this.now.getMinutes());
           if (this.prefs && this.prefs.clock12h) {
-            return { h: String(hrs % 12 || 12), m: mins, ampm: hrs >= 12 ? "PM" : "AM" };
+            return { h: String(hrs % 12 || 12), m: mins, ampm: hrs >= 12 ? "\u043f\u043f" : "\u0434\u043f" };
           }
           return { h: p2(hrs), m: mins, ampm: "" };
         },
@@ -1305,12 +1315,12 @@
           try {
             var result = action();
             if (result && typeof result.then === "function") {
-              result.catch(function (error) { vm.showToast("Action failed: " + error.message); });
+              result.catch(function (error) { vm.showToast("\u041d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f: " + error.message); });
             }
-          } catch (error) { this.showToast("Action failed: " + error.message); }
+          } catch (error) { this.showToast("\u041d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f: " + error.message); }
         },
         openOverlay: function () {
-          if (!this.apps.length) { this.showToast("No apps reported"); return; }
+          if (!this.apps.length) { this.showToast("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e"); return; }
           this.overlay = true;
           this.overlayIndex = 0;
         },
@@ -1390,15 +1400,15 @@
               rows.push({
                 kind: "app", app: app,
                 label: app.appName,
-                value: visible ? "shown" : "hidden",
+                value: visible ? "\u043f\u043e\u043a\u0430\u0437\u0430\u043d\u043e" : "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e",
                 speak: app.appName + ", " + (visible ? "shown" : "hidden")
               });
             });
             var appOrder = this.prefs && this.prefs.appOrder;
             if (Array.isArray(appOrder) && appOrder.length) {
               rows.push({
-                kind: "reset-app-order", label: "Reset app order",
-                sub: "moved apps return to " + (this.prefs.recentOrder ? "recently-used" : "TV") + " order",
+                kind: "reset-app-order", label: "\u0421\u043a\u0438\u043d\u0443\u0442\u0438 \u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432",
+                sub: "\u043f\u043e\u0432\u0435\u0440\u043d\u0435\u0442\u044c\u0441\u044f " + (this.prefs.recentOrder ? "\u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0437\u0430 \u043e\u0441\u0442\u0430\u043d\u043d\u0456\u043c \u0437\u0430\u043f\u0443\u0441\u043a\u043e\u043c" : "\u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430"),
                 speak: "Reset app order"
               });
             }
@@ -1416,10 +1426,10 @@
               rows.push({
                 kind: "input", input: input,
                 label: vm.sourceName(input),
-                value: !visible ? "hidden" : (custom ? "custom" : (isBoot ? "boot" : "")),
+                value: !visible ? "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e" : (custom ? "\u0441\u0432\u043e\u044f \u043d\u0430\u0437\u0432\u0430" : (isBoot ? "\u0441\u0442\u0430\u0440\u0442" : "")),
                 sub: String(input.sourceId) +
-                  (!visible && custom ? " \u00b7 custom" : "") +
-                  (isBoot ? " \u00b7 boot default" : ""),
+                  (!visible && custom ? " \u00b7 \u0441\u0432\u043e\u044f \u043d\u0430\u0437\u0432\u0430" : "") +
+                  (isBoot ? " \u00b7 \u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f" : ""),
                 speak: vm.sourceName(input) +
                   (custom ? ", custom name" : "") +
                   (isBoot ? ", boot default" : "") +
@@ -1428,7 +1438,7 @@
               if (custom) {
                 rows.push({
                   kind: "reset-name", input: input,
-                  label: "Reset name", sub: "clears the custom name",
+                  label: "\u0421\u043a\u0438\u043d\u0443\u0442\u0438 \u043d\u0430\u0437\u0432\u0443", sub: "\u043f\u0440\u0438\u0431\u0438\u0440\u0430\u0454 \u0432\u0430\u0448\u0443 \u043d\u0430\u0437\u0432\u0443",
                   speak: "Reset name for " + vm.sourceName(input)
                 });
               }
@@ -1436,8 +1446,8 @@
             if (this.allInputs().length > 1) {
               rows.push({
                 kind: "open-input-order",
-                label: "Reorder inputs",
-                sub: hasOrder ? "custom order active" : "change dock order",
+                label: "\u0417\u043c\u0456\u043d\u0438\u0442\u0438 \u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0432\u0445\u043e\u0434\u0456\u0432",
+                sub: hasOrder ? "\u0434\u0456\u0454 \u0432\u0430\u0448 \u043f\u043e\u0440\u044f\u0434\u043e\u043a" : "\u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0443 \u0440\u044f\u0434\u043a\u0443 \u0432\u0445\u043e\u0434\u0456\u0432",
                 speak: "Reorder inputs"
               });
             }
@@ -1451,8 +1461,8 @@
               rows.push({
                 kind: "input-order-item", input: input,
                 label: (idx + 1) + ". " + vm.sourceName(input),
-                sub: String(input.sourceId) + (live ? " \u00b7 connected" : ""),
-                value: visible ? "\u2039  #" + (idx + 1) + "  \u203a" : "hidden",
+                sub: String(input.sourceId) + (live ? " \u00b7 \u0454 \u0441\u0438\u0433\u043d\u0430\u043b" : ""),
+                value: visible ? "\u2039  #" + (idx + 1) + "  \u203a" : "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e",
                 speak: vm.sourceName(input) + ", position " + (idx + 1) +
                   (visible ? "" : ", hidden")
               });
@@ -1461,8 +1471,8 @@
             if (Array.isArray(order) && order.length) {
               rows.push({
                 kind: "reset-input-order",
-                label: "Reset order",
-                sub: "restores the TV's default input order",
+                label: "\u0421\u043a\u0438\u043d\u0443\u0442\u0438 \u043f\u043e\u0440\u044f\u0434\u043e\u043a",
+                sub: "\u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0454 \u043f\u043e\u0440\u044f\u0434\u043e\u043a \u0432\u0445\u043e\u0434\u0456\u0432 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430",
                 speak: "Reset input order"
               });
             }
@@ -1471,8 +1481,8 @@
           if (this.settingsPage === "groups") {
             var groups = this.savedGroups();
             rows.push({
-              kind: "create-group", label: "Create group",
-              sub: "up to " + GROUP_MAX + " groups \u00b7 names up to " + GROUP_NAME_MAX + " bytes",
+              kind: "create-group", label: "\u0421\u0442\u0432\u043e\u0440\u0438\u0442\u0438 \u0433\u0440\u0443\u043f\u0443",
+              sub: "\u0434\u043e " + GROUP_MAX + " \u0433\u0440\u0443\u043f \u00b7 \u043d\u0430\u0437\u0432\u0430 \u0434\u043e " + GROUP_NAME_MAX + " " + plural(GROUP_NAME_MAX, "\u0431\u0430\u0439\u0442\u0430", "\u0431\u0430\u0439\u0442\u0456\u0432", "\u0431\u0430\u0439\u0442\u0456\u0432"),
               speak: "Create group"
             });
             for (var gi = 0; gi < groups.length; gi++) {
@@ -1481,8 +1491,8 @@
               rows.push({
                 kind: "group", groupIndex: gi,
                 label: g.name,
-                sub: "earlier groups claim shared apps first",
-                value: mc + (mc === 1 ? " member" : " members"),
+                sub: "\u0441\u043f\u0456\u043b\u044c\u043d\u0438\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u0434\u0456\u0441\u0442\u0430\u0454\u0442\u044c\u0441\u044f \u0432\u0438\u0449\u0456\u0439 \u0433\u0440\u0443\u043f\u0456",
+                value: mc + " " + plural(mc, "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a", "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438", "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432"),
                 speak: g.name + ", " + mc + (mc === 1 ? " member" : " members")
               });
             }
@@ -1494,19 +1504,19 @@
             if (!curGroup) return rows;
             var curCount = curGroup.apps.length;
             rows.push({
-              kind: "rename-group", label: "Rename group",
-              sub: "edit this group's name",
+              kind: "rename-group", label: "\u041f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u0443\u0432\u0430\u0442\u0438 \u0433\u0440\u0443\u043f\u0443",
+              sub: "\u0437\u043c\u0456\u043d\u0438\u0442\u0438 \u043d\u0430\u0437\u0432\u0443 \u0433\u0440\u0443\u043f\u0438",
               speak: "Rename group"
             });
             rows.push({
-              kind: "group-members", label: "Members",
-              sub: "select to add or remove apps",
+              kind: "group-members", label: "\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438 \u0432 \u0433\u0440\u0443\u043f\u0456",
+              sub: "\u0434\u043e\u0434\u0430\u0442\u0438 \u0430\u0431\u043e \u043f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438",
               value: String(curCount),
               speak: "Members, " + curCount
             });
             rows.push({
-              kind: "delete-group", label: "Delete group",
-              sub: "apps are not deleted or hidden",
+              kind: "delete-group", label: "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u0433\u0440\u0443\u043f\u0443",
+              sub: "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438 \u043d\u0435 \u0432\u0438\u0434\u0430\u043b\u044f\u044e\u0442\u044c\u0441\u044f \u0439 \u043d\u0435 \u043f\u0440\u0438\u0445\u043e\u0432\u0443\u044e\u0442\u044c\u0441\u044f",
               speak: "Delete group"
             });
             return rows;
@@ -1524,9 +1534,9 @@
               rows.push({
                 kind: "group-member", appId: aid,
                 label: app.appName,
-                value: member ? "member" : "not a member",
-                sub: visible ? "OK add/remove \u00b7 earlier groups claim shared apps first"
-                  : "hidden app \u00b7 membership does not change visibility",
+                value: member ? "\u0443 \u0433\u0440\u0443\u043f\u0456" : "\u043d\u0435 \u0432 \u0433\u0440\u0443\u043f\u0456",
+                sub: visible ? "OK: \u0434\u043e\u0434\u0430\u0442\u0438 \u0447\u0438 \u043f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u0441\u043f\u0456\u043b\u044c\u043d\u0438\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u0434\u0456\u0441\u0442\u0430\u0454\u0442\u044c\u0441\u044f \u0432\u0438\u0449\u0456\u0439 \u0433\u0440\u0443\u043f\u0456"
+                  : "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u0438\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u00b7 \u0433\u0440\u0443\u043f\u0430 \u043d\u0435 \u0432\u043f\u043b\u0438\u0432\u0430\u0454 \u043d\u0430 \u0432\u0438\u0434\u0438\u043c\u0456\u0441\u0442\u044c",
                 speak: app.appName + ", " + (member ? "member" : "not a member")
               });
             });
@@ -1537,8 +1547,8 @@
               rows.push({
                 kind: "group-member", appId: savedId,
                 label: savedId,
-                value: "member",
-                sub: "unavailable app \u00b7 OK removes saved membership",
+                value: "\u0443 \u0433\u0440\u0443\u043f\u0456",
+                sub: "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0438\u0439 \u00b7 OK \u043f\u0440\u0438\u0431\u0438\u0440\u0430\u0454 \u0439\u043e\u0433\u043e \u0437 \u0433\u0440\u0443\u043f\u0438",
                 speak: savedId + ", member, unavailable app"
               });
             }
@@ -1546,13 +1556,13 @@
           }
           if (this.settingsPage === "delete-group") {
             rows.push({
-              kind: "cancel-delete-group", label: "Cancel",
-              sub: "keep this group",
+              kind: "cancel-delete-group", label: "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
+              sub: "\u0437\u0430\u043b\u0438\u0448\u0438\u0442\u0438 \u0433\u0440\u0443\u043f\u0443",
               speak: "Cancel"
             });
             rows.push({
-              kind: "confirm-delete-group", label: "Delete group",
-              sub: "remove this group only",
+              kind: "confirm-delete-group", label: "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u0433\u0440\u0443\u043f\u0443",
+              sub: "\u0432\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u043b\u0438\u0448\u0435 \u0433\u0440\u0443\u043f\u0443",
               speak: "Delete group"
             });
             return rows;
@@ -1567,67 +1577,67 @@
                 text(vm.prefs.customNames[String(input.sourceId)])) customCount++;
           });
           rows.push({
-            kind: "autoswitch", label: "Auto-switch on boot",
-            sub: this.prefs.bootInput ? "overridden by Default boot input" : "jumps straight to the sole live input",
-            value: this.prefs.autoSwitch ? "on" : "off",
+            kind: "autoswitch", label: "\u0410\u0432\u0442\u043e\u043f\u0435\u0440\u0435\u043c\u0438\u043a\u0430\u043d\u043d\u044f \u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f",
+            sub: this.prefs.bootInput ? "\u0437\u0430\u043c\u0456\u0441\u0442\u044c \u043d\u044c\u043e\u0433\u043e \u0434\u0456\u0454 \u00ab\u0412\u0445\u0456\u0434 \u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f\u00bb" : "\u043e\u0434\u0440\u0430\u0437\u0443 \u0432\u043c\u0438\u043a\u0430\u0454 \u0454\u0434\u0438\u043d\u0438\u0439 \u0432\u0445\u0456\u0434 \u0456\u0437 \u0441\u0438\u0433\u043d\u0430\u043b\u043e\u043c",
+            value: this.prefs.autoSwitch ? "\u0443\u0432\u0456\u043c\u043a." : "\u0432\u0438\u043c\u043a.",
             speak: "Auto-switch on boot, " + (this.prefs.autoSwitch ? "on" : "off")
           });
           rows.push({
-            kind: "open-apps", label: "Apps",
-            sub: this.apps.length + " shown, " + (total - this.apps.length) + " hidden"
+            kind: "open-apps", label: "\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438",
+            sub: this.apps.length + " \u043f\u043e\u043a\u0430\u0437\u0430\u043d\u043e, " + (total - this.apps.length) + " \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e"
           });
           rows.push({
-            kind: "open-inputs", label: "Inputs",
+            kind: "open-inputs", label: "\u0412\u0445\u043e\u0434\u0438",
             sub: (hiddenInCount ?
-              (this.sources.length + " shown, " + hiddenInCount + " hidden") :
-              (allIn.length + " inputs")) +
-              (customCount ? " \u00b7 " + customCount + " renamed" : "") +
-              (hasInputOrder ? " \u00b7 custom order" : "")
+              (this.sources.length + " \u043f\u043e\u043a\u0430\u0437\u0430\u043d\u043e, " + hiddenInCount + " \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e") :
+              (allIn.length + " " + plural(allIn.length, "\u0432\u0445\u0456\u0434", "\u0432\u0445\u043e\u0434\u0438", "\u0432\u0445\u043e\u0434\u0456\u0432"))) +
+              (customCount ? " \u00b7 " + customCount + " \u043f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u043e\u0432\u0430\u043d\u043e" : "") +
+              (hasInputOrder ? " \u00b7 \u0441\u0432\u0456\u0439 \u043f\u043e\u0440\u044f\u0434\u043e\u043a" : "")
           });
           var only = this.prefs && this.prefs.onlyApps;
           if (Array.isArray(only) && only.length) {
             rows.push({
-              kind: "only-list", label: "Only-list active",
-              sub: "overrides hidden apps \u00b7 OK clears it",
+              kind: "only-list", label: "\u0414\u0456\u0454 \u0441\u043f\u0438\u0441\u043e\u043a \u00ab\u0422\u0456\u043b\u044c\u043a\u0438 \u0432\u0438\u0431\u0440\u0430\u043d\u0456\u00bb",
+              sub: "\u0432\u0430\u0436\u043b\u0438\u0432\u0456\u0448\u0438\u0439 \u0437\u0430 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u0456 \u00b7 OK \u0432\u0438\u043c\u0438\u043a\u0430\u0454 \u0439\u043e\u0433\u043e",
               speak: "Only-list active, overrides hidden apps"
             });
           }
           rows.push({
-            kind: "boot-input", label: "Default boot input",
-            sub: "always launches this port on boot/wake (3s)",
+            kind: "boot-input", label: "\u0412\u0445\u0456\u0434 \u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f",
+            sub: "\u0432\u043c\u0438\u043a\u0430\u0454\u0442\u044c\u0441\u044f \u043f\u0456\u0441\u043b\u044f \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f \u0447\u0438 \u043f\u0440\u043e\u0431\u0443\u0434\u0436\u0435\u043d\u043d\u044f (3 \u0441)",
             value: this.bootInputLabel(),
             speak: "Default boot input, " + this.bootInputLabel()
           });
           rows.push({
-            kind: "idle", label: "Idle screen",
-            sub: "ambient drifting clock after inactivity",
-            value: this.prefs.idleMinutes > 0 ? this.prefs.idleMinutes + " min" : "off",
+            kind: "idle", label: "\u0415\u043a\u0440\u0430\u043d \u043e\u0447\u0456\u043a\u0443\u0432\u0430\u043d\u043d\u044f",
+            sub: "\u043f\u043b\u0430\u0432\u0430\u044e\u0447\u0438\u0439 \u0433\u043e\u0434\u0438\u043d\u043d\u0438\u043a, \u043a\u043e\u043b\u0438 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440 \u043f\u0440\u043e\u0441\u0442\u043e\u044e\u0454",
+            value: this.prefs.idleMinutes > 0 ? this.prefs.idleMinutes + " \u0445\u0432" : "\u0432\u0438\u043c\u043a.",
             speak: "Idle screen, " +
               (this.prefs.idleMinutes > 0 ? this.prefs.idleMinutes + " minutes" : "off")
           });
           rows.push({
-            kind: "clock12h", label: "Clock format",
-            sub: "12-hour or 24-hour display",
-            value: this.prefs.clock12h ? "12-hour" : "24-hour",
+            kind: "clock12h", label: "\u0424\u043e\u0440\u043c\u0430\u0442 \u0447\u0430\u0441\u0443",
+            sub: "12- \u0430\u0431\u043e 24-\u0433\u043e\u0434\u0438\u043d\u043d\u0438\u0439",
+            value: this.prefs.clock12h ? "12 \u0433\u043e\u0434" : "24 \u0433\u043e\u0434",
             speak: "Clock format, " + (this.prefs.clock12h ? "12 hour" : "24 hour")
           });
           rows.push({
-            kind: "wallpaper", label: "Backdrop",
-            sub: "gallery artwork or minimal obsidian",
+            kind: "wallpaper", label: "\u0424\u043e\u043d",
+            sub: "\u043a\u0430\u0440\u0442\u0438\u043d\u0430 \u0437 \u0433\u0430\u043b\u0435\u0440\u0435\u0457 \u0430\u0431\u043e \u043f\u0440\u043e\u0441\u0442\u043e \u0442\u0435\u043c\u043d\u0438\u0439 \u0444\u043e\u043d",
             value: this.wallpaperLabel(),
             speak: "Backdrop, " + this.wallpaperLabel()
           });
           var groupCount = this.savedGroups().length;
           rows.push({
-            kind: "open-groups", label: "App groups",
-            sub: "create, rename and arrange membership",
+            kind: "open-groups", label: "\u0413\u0440\u0443\u043f\u0438 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432",
+            sub: "\u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043d\u044f, \u043d\u0430\u0437\u0432\u0438 \u0442\u0430 \u0441\u043a\u043b\u0430\u0434 \u0433\u0440\u0443\u043f",
             value: String(groupCount),
             speak: "App groups, " + groupCount
           });
           rows.push({
-            kind: "recent", label: "Recently-used order",
-            sub: "sorts the apps overlay by launch time",
-            value: this.prefs.recentOrder ? "on" : "off",
+            kind: "recent", label: "\u041f\u043e\u0440\u044f\u0434\u043e\u043a \u0437\u0430 \u043e\u0441\u0442\u0430\u043d\u043d\u0456\u043c \u0437\u0430\u043f\u0443\u0441\u043a\u043e\u043c",
+            sub: "\u0441\u043e\u0440\u0442\u0443\u0454 \u0441\u043f\u0438\u0441\u043e\u043a \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u0437\u0430 \u0447\u0430\u0441\u043e\u043c \u0437\u0430\u043f\u0443\u0441\u043a\u0443",
+            value: this.prefs.recentOrder ? "\u0443\u0432\u0456\u043c\u043a." : "\u0432\u0438\u043c\u043a.",
             speak: "Recently used order, " + (this.prefs.recentOrder ? "on" : "off")
           });
           return rows;
@@ -1658,7 +1668,7 @@
           if (!app || app.appId == null) return;
           var only = this.prefs && this.prefs.onlyApps;
           if (Array.isArray(only) && only.length && !inAppList(only, app)) {
-            this.showToast("the only-list overrides visibility");
+            this.showToast("\u0434\u0456\u0454 \u0441\u043f\u0438\u0441\u043e\u043a \u00ab\u0422\u0456\u043b\u044c\u043a\u0438 \u0432\u0438\u0431\u0440\u0430\u043d\u0456\u00bb, \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u0442\u0438 \u043d\u0435 \u0432\u0438\u0439\u0434\u0435");
             return;
           }
           var hidden = Array.isArray(this.prefs.hiddenApps) ? this.prefs.hiddenApps.slice() : [];
@@ -1682,7 +1692,7 @@
           if (!input || input.sourceId == null) return;
           var visible = this.inputVisible(input);
           if (visible && this.sources.length <= 1) {
-            this.showToast("keep at least one input");
+            this.showToast("\u043c\u0430\u0454 \u043b\u0438\u0448\u0438\u0442\u0438\u0441\u044f \u0445\u043e\u0447\u0430 \u0431 \u043e\u0434\u0438\u043d \u0432\u0445\u0456\u0434");
             return;
           }
           var hidden = Array.isArray(this.prefs.hiddenInputs) ? this.prefs.hiddenInputs.slice() : [];
@@ -1744,7 +1754,7 @@
         openCreateGroup: function () {
           var groups = this.savedGroups();
           if (groups.length >= GROUP_MAX) {
-            this.showToast("groups are full");
+            this.showToast("\u0433\u0440\u0443\u043f \u0443\u0436\u0435 \u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c");
             return;
           }
           this.nameMode = "create-group";
@@ -1788,13 +1798,13 @@
           if (mode === "create-group" || mode === "rename-group") {
             var trimmedGroup = String(this.nameDraft || "").trim();
             if (!trimmedGroup || utf8Bytes(trimmedGroup) > GROUP_NAME_MAX) {
-              this.showToast("enter a group name (1 to " + GROUP_NAME_MAX + " bytes)");
+              this.showToast("\u0432\u0432\u0435\u0434\u0456\u0442\u044c \u043d\u0430\u0437\u0432\u0443 \u0433\u0440\u0443\u043f\u0438 (\u0432\u0456\u0434 1 \u0434\u043e " + GROUP_NAME_MAX + " " + plural(GROUP_NAME_MAX, "\u0431\u0430\u0439\u0442\u0430", "\u0431\u0430\u0439\u0442\u0456\u0432", "\u0431\u0430\u0439\u0442\u0456\u0432") + ")");
               return;
             }
             var groups = this.savedGroups();
             if (mode === "create-group") {
               if (groups.length >= GROUP_MAX) {
-                this.showToast("groups are full");
+                this.showToast("\u0433\u0440\u0443\u043f \u0443\u0436\u0435 \u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c");
                 return;
               }
               groups.push({ name: trimmedGroup, apps: [] });
@@ -1852,7 +1862,7 @@
             g.apps.splice(at, 1);
           } else {
             if (g.apps.length >= GROUP_MEMBERS_MAX) {
-              this.showToast("group membership is full");
+              this.showToast("\u0443 \u0433\u0440\u0443\u043f\u0456 \u0432\u0436\u0435 \u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432");
               return;
             }
             g.apps.push(id);
@@ -1888,11 +1898,11 @@
           var ch = cell === "SPACE" ? " " : cell;
           if (this.nameMode === "create-group" || this.nameMode === "rename-group") {
             if (utf8Bytes(this.nameDraft + ch) > GROUP_NAME_MAX) {
-              this.showToast(GROUP_NAME_MAX + " bytes max");
+              this.showToast("\u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c " + GROUP_NAME_MAX + " " + plural(GROUP_NAME_MAX, "\u0431\u0430\u0439\u0442", "\u0431\u0430\u0439\u0442\u0438", "\u0431\u0430\u0439\u0442\u0456\u0432"));
               return;
             }
           } else if (this.nameDraft.length >= NAME_MAX) {
-            this.showToast(NAME_MAX + " characters max");
+            this.showToast("\u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c " + NAME_MAX + " " + plural(NAME_MAX, "\u0441\u0438\u043c\u0432\u043e\u043b", "\u0441\u0438\u043c\u0432\u043e\u043b\u0438", "\u0441\u0438\u043c\u0432\u043e\u043b\u0456\u0432"));
             return;
           }
           this.nameDraft += ch;
@@ -2000,7 +2010,7 @@
             if (!input) return;
             if (this.prefs) this.prefs.lastUsed = input.sourceId;
             writePref("alvidaa_last_used", input.sourceId);
-            this.showToast("Switching to " + this.sourceName(input) + "\u2026");
+            this.showToast("\u041f\u0435\u0440\u0435\u043c\u0438\u043a\u0430\u0454\u043c\u043e \u043d\u0430 " + this.sourceName(input) + "\u2026");
             this.run(function () { return vm._platform.changeSource(input.sourceId); });
             return;
           }
@@ -2010,7 +2020,7 @@
             if (sysItem.kind === "launcher") {
               this.openLauncherSettings();
             } else {
-              this.showToast("Opening " + sysItem.label + "\u2026");
+              this.showToast("\u0412\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u043c\u043e \u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0422\u0412\u2026");
               this.run(function () { return vm._platform.openSettings(); });
             }
             return;
@@ -2018,7 +2028,7 @@
           var item = this.appItems()[this.app];
           if (!item) return;
           if (item.kind === "app") {
-            this.showToast("Opening " + (item.label || "app") + "\u2026");
+            this.showToast("\u0412\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u043c\u043e " + (item.label || "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a") + "\u2026");
             this.recordLaunch(item.appId);
             this.run(function () { return vm._platform.launchApp(item.appId); });
           } else if (item.kind === "apps") {
@@ -2029,7 +2039,7 @@
           var vm = this, app = this.overlayList()[this.overlayIndex];
           if (!app) return;
           this.cancelIdle();
-          this.showToast("Opening " + (app.appName || "app") + "\u2026");
+          this.showToast("\u0412\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u043c\u043e " + (app.appName || "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a") + "\u2026");
           this.recordLaunch(app.appId);
           this.run(function () { return vm._platform.launchApp(app.appId); });
           this.closeOverlay();
@@ -2206,10 +2216,11 @@
         var vm = this;
         var scale = (this.width || 1920) / 1920;
         var reduceMotion = this.reduceMotion();
-        var days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-        var months = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
-          "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-        var dateText = days[this.now.getDay()] + " \u00b7 " + months[this.now.getMonth()] + " " + this.now.getDate();
+        var days = ["\u041d\u0415\u0414\u0406\u041b\u042f", "\u041f\u041e\u041d\u0415\u0414\u0406\u041b\u041e\u041a", "\u0412\u0406\u0412\u0422\u041e\u0420\u041e\u041a", "\u0421\u0415\u0420\u0415\u0414\u0410", "\u0427\u0415\u0422\u0412\u0415\u0420", "\u041f\u2019\u042f\u0422\u041d\u0418\u0426\u042f", "\u0421\u0423\u0411\u041e\u0422\u0410"];
+        // Month names in the genitive case, the form that follows a day number.
+        var months = ["\u0421\u0406\u0427\u041d\u042f", "\u041b\u042e\u0422\u041e\u0413\u041e", "\u0411\u0415\u0420\u0415\u0417\u041d\u042f", "\u041a\u0412\u0406\u0422\u041d\u042f", "\u0422\u0420\u0410\u0412\u041d\u042f", "\u0427\u0415\u0420\u0412\u041d\u042f", "\u041b\u0418\u041f\u041d\u042f",
+          "\u0421\u0415\u0420\u041f\u041d\u042f", "\u0412\u0415\u0420\u0415\u0421\u041d\u042f", "\u0416\u041e\u0412\u0422\u041d\u042f", "\u041b\u0418\u0421\u0422\u041e\u041f\u0410\u0414\u0410", "\u0413\u0420\u0423\u0414\u041d\u042f"];
+        var dateText = days[this.now.getDay()] + " \u00b7 " + this.now.getDate() + " " + months[this.now.getMonth()];
         var clock = this.clockParts();
 
         function s(n) { return n * scale + "px"; }
@@ -2634,7 +2645,7 @@
             parts.push(h("span", { style: {
               display: "inline-block", verticalAlign: "middle",
               color: "rgba(203,213,225,0.72)", fontSize: s(21), fontWeight: "400"
-            } }, ["Press "]));
+            } }, ["\u041d\u0430\u0442\u0438\u0441\u043d\u0456\u0442\u044c "]));
             parts.push(h("span", { style: {
               display: "inline-block", verticalAlign: "middle",
               marginLeft: s(6), marginRight: s(6),
@@ -2702,7 +2713,7 @@
           if (focus) {
             var live = signalOf(focus);
             var rawName = this.sourceName(focus);
-            var heroTitle = (this.moving && this.moveZone === "dock" ? "Moving " : "") +
+            var heroTitle = (this.moving && this.moveZone === "dock" ? "\u041f\u0435\u0440\u0435\u043c\u0456\u0449\u0435\u043d\u043d\u044f: " : "") +
               this.cleanDisplayName(rawName);
             var portLabel = text(focus.name);
             var showPort = portLabel && portLabel.toLowerCase() !== heroTitle.toLowerCase() ? portLabel : "";
@@ -2718,14 +2729,14 @@
             // [custom] connected / no-signal status and "Press OK" cue removed;
             // only a port / boot tag shows here when relevant.
             nodes.push(okCue(114, 1746, null, "", "",
-              showPort, "", focusIsBoot ? "boot default" : ""));
+              showPort, "", focusIsBoot ? "\u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f" : ""));
           }
         }
 
         var dock = this.dockItems(), start = this.dockStart();
         // [custom] section eyebrow restored just above the inputs row (the "n of m"
         // counter stays gone; dimmed tiles at the edges signal more inputs).
-        nodes.push(label(112, 1756, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, 1756, 16, "\u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2779,7 +2790,7 @@
               { "data-dock-placeholder": "true", "aria-hidden": "true" }));
           }
         } else if (!dock.length) {
-          nodes.push(label(112, 1844, 28, "no inputs reported", "#475569", 500));
+          nodes.push(label(112, 1844, 28, "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", "#475569", 500));
         }
 
         nodes.push(slidingRow("inputs", 1794, dock.length, this.dock, this.zone === "dock",
@@ -2795,15 +2806,15 @@
                 borderRadius: 4, backgroundColor: "#10b981",
                 boxShadow: "0 0 10px rgba(16,185,129,0.8)"
               }) }));
-              tile.push(h("div", { style: box(34, 16, 46, 18, {
+              tile.push(h("div", { style: box(34, 16, 64, 18, {
                 fontSize: 12, lineHeight: 18, fontWeight: "700",
                 letterSpacing: s(1.4),
                 color: focused ? "#6ee7b7" : "#34d399"
-              }) }, ["LIVE"]));
+              }) }, ["\u0421\u0418\u0413\u041d\u0410\u041b"]));
               if (isBoot) {
                 tile.push(h("div", {
                   attrs: { "data-boot-badge": "true" },
-                  style: box(82, 15, 52, 20, {
+                  style: box(102, 15, 64, 20, {
                     borderRadius: 10,
                     backgroundColor: "rgba(56,189,248,0.16)",
                     border: "1px solid rgba(56,189,248,0.38)",
@@ -2811,7 +2822,7 @@
                     fontWeight: "700", letterSpacing: s(1),
                     color: focused ? "#bae6fd" : "#7dd3fc"
                   })
-                }, ["BOOT"]));
+                }, ["\u0421\u0422\u0410\u0420\u0422"]));
               }
             } else if (isBoot) {
               tile.push(h("div", { style: box(20, 21, 8, 8, {
@@ -2820,12 +2831,12 @@
               }) }));
               tile.push(h("div", {
                 attrs: { "data-boot-badge": "true" },
-                style: box(34, 16, 52, 18, {
+                style: box(34, 16, 64, 18, {
                   fontSize: 12, lineHeight: 18, fontWeight: "700",
                   letterSpacing: s(1.4),
                   color: focused ? "#bae6fd" : "#7dd3fc"
                 })
-              }, ["BOOT"]));
+              }, ["\u0421\u0422\u0410\u0420\u0422"]));
             } else {
               tile.push(h("div", { style: box(20, 22, 6, 6, {
                 borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
@@ -2868,7 +2879,7 @@
         }) }, [
           cueCapsule([
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  APPS"
+            "  \u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"
           ])
         ]));
         // [custom] and this cue points DOWN to the system band (Settings & Launcher).
@@ -2877,7 +2888,7 @@
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
-            "SETTINGS  ",
+            "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f  ",
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
           ])
         ]));
@@ -2890,7 +2901,7 @@
           textAlign: "center", pointerEvents: "none"
         }) }, [
           cueCapsule([
-            "INPUTS & SOURCES  ",
+            "\u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410  ",
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
           ])
         ]));
@@ -2901,10 +2912,10 @@
         if (this.zone === "apps") {
           var focusedItem = appItems[this.app];
           if (focusedItem) {
-            var v2Title = focusedItem.kind === "apps" ? "All Apps" :
-              focusedItem.kind === "settings" ? "TV Settings" :
-              focusedItem.kind === "launcher" ? "Home Settings" :
-              (this.moving && this.moveZone === "apps" ? "Moving " : "") + focusedItem.label;
+            var v2Title = focusedItem.kind === "apps" ? "\u0423\u0441\u0456 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438" :
+              focusedItem.kind === "settings" ? "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0422\u0412" :
+              focusedItem.kind === "launcher" ? "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430" :
+              (this.moving && this.moveZone === "apps" ? "\u041f\u0435\u0440\u0435\u043c\u0456\u0449\u0435\u043d\u043d\u044f: " : "") + focusedItem.label;
             // [custom] "Pinned favorite" sub + "Press OK to open" cue removed;
             // hero title nudged down to close the gap above the apps row.
             nodes.push(h("div", { style: box(112, rowY + 560, 1560, 96, {
@@ -2918,7 +2929,7 @@
 
         // [custom] section eyebrow restored just above the apps row (the "n of m"
         // meta stays gone; dimmed tiles at the edges signal overflow).
-        nodes.push(label(112, rowY + 676, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, rowY + 676, 16, "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2953,10 +2964,10 @@
         }) }, [
           cueCapsule([
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  INPUTS & SOURCES"
+            "  \u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410"
           ])
         ]));
-        nodes.push(label(112, sysY + 676, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, sysY + 676, 16, "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
         var sysItems = this.systemItems();
@@ -2968,7 +2979,7 @@
               letterSpacing: s(-2), color: "#f8fafc",
               textShadow: "0 2px 24px rgba(0,0,0,0.55)",
               whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
-            }) }, [sysFocus.kind === "launcher" ? "Home Settings" : "TV Settings"]));
+            }) }, [sysFocus.kind === "launcher" ? "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430" : "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0422\u0412"]));
           }
         }
         nodes.push(slidingRow("system", sysY + 714, sysItems.length, this.sys, this.zone === "system",
@@ -3095,7 +3106,7 @@
             var msg = "";
             if (isAutoSwitch) {
               var rem = Math.max(1, Math.ceil((vm.autoSwitchAt - nowMs) / 1000));
-              msg = "Switching to " + vm.autoSwitchName + " in " + rem + "s - press any key to stay";
+              msg = "\u041f\u0435\u0440\u0435\u043c\u0438\u043a\u0430\u0454\u043c\u043e \u043d\u0430 " + vm.autoSwitchName + " \u0447\u0435\u0440\u0435\u0437 " + rem + " \u0441. \u041d\u0430\u0442\u0438\u0441\u043d\u0456\u0442\u044c \u0431\u0443\u0434\u044c-\u044f\u043a\u0443 \u043a\u043d\u043e\u043f\u043a\u0443, \u0449\u043e\u0431 \u043b\u0438\u0448\u0438\u0442\u0438\u0441\u044f";
             } else if (isToast) {
               msg = vm.toast;
             }
@@ -3159,11 +3170,11 @@
               fontSize: s(13), lineHeight: s(18), fontWeight: "600",
               letterSpacing: s(1.4), textTransform: "uppercase",
               color: "#cbd5e1", marginRight: s(12)
-            } }, [groupName || "APPS"]),
+            } }, [groupName || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
             h("span", { style: {
               display: "inline-block", verticalAlign: "middle",
               fontSize: s(16), fontWeight: "500", color: "#64748b"
-            } }, [shown ? ((this.overlayIndex + 1) + " of " + shown + (shown === 1 ? " app" : " apps")) : "0 apps"])
+            } }, [shown ? ((this.overlayIndex + 1) + " \u0437 " + shown) : "\u043d\u0435\u043c\u0430\u0454 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432"])
           ];
           var panel = [
             // Subtle focused-app ambient studio spotlight in the upper-left corner.
@@ -3178,7 +3189,7 @@
             h("div", { style: box(pad + 20, 26, panelW - 2 * pad - 380, 36, {
               fontSize: 30, lineHeight: 36, fontWeight: "600", color: "#f8fafc",
               letterSpacing: s(-0.4), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
-            }) }, [focusedApp ? String(focusedApp.appName || "APPS") : "APPS"]),
+            }) }, [focusedApp ? String(focusedApp.appName || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418") : "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
             h("div", { style: box(pad + 20, 68, panelW - 2 * pad - 380, 24, {
               lineHeight: 24, whiteSpace: "nowrap", overflow: "hidden"
             }) }, metaChildren),
@@ -3188,7 +3199,7 @@
               border: "1px solid rgba(255,255,255,0.10)",
               fontSize: 15, lineHeight: 34, textAlign: "center",
               fontWeight: "500", color: "#94a3b8"
-            }) }, ["OK to open \u00b7 BACK to close"]),
+            }) }, ["OK: \u0432\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0437\u0430\u043a\u0440\u0438\u0442\u0438"]),
             h("div", { style: box(pad, 108, panelW - 2 * pad, 1, {
               pointerEvents: "none",
               backgroundImage: "linear-gradient(90deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04) 65%, rgba(255,255,255,0))"
@@ -3198,7 +3209,7 @@
           if (!this.apps.length) {
             panel.push(h("div", { style: box(pad, listY + 16, null, null, {
               fontSize: 28, lineHeight: 32, color: "#475569"
-            }) }, ["no apps reported"]));
+            }) }, ["\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e"]));
           } else if (!layout) {
             var totalFlatRows = Math.ceil(this.apps.length / OVERLAY_COLS);
             var firstRow = Math.max(0, Math.floor(this.overlayIndex / OVERLAY_COLS) - rows + 1);
@@ -3293,30 +3304,30 @@
           var spX = 440, spY = 96, spW = 1040, spH = 888;
           var spPanel = [specularEdge(spW, 44, 0.35)];
           var activeGroup = this.savedGroups()[this.groupIndex];
-          var nameTitle = this.nameMode === "create-group" ? "CREATE GROUP" :
-            this.nameMode === "rename-group" ? "RENAME GROUP" : "RENAME INPUT";
-          var spTitles = { root: "HOME SETTINGS", apps: "APPS",
-            inputs: "INPUTS", "input-order": "REORDER INPUTS",
-            groups: "APP GROUPS",
-            group: activeGroup ? activeGroup.name : "GROUP",
-            "group-members": "GROUP MEMBERS",
-            "delete-group": "DELETE GROUP?",
+          var nameTitle = this.nameMode === "create-group" ? "\u041d\u041e\u0412\u0410 \u0413\u0420\u0423\u041f\u0410" :
+            this.nameMode === "rename-group" ? "\u041d\u0410\u0417\u0412\u0410 \u0413\u0420\u0423\u041f\u0418" : "\u041d\u0410\u0417\u0412\u0410 \u0412\u0425\u041e\u0414\u0423";
+          var spTitles = { root: "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f \u0413\u041e\u041b\u041e\u0412\u041d\u041e\u0413\u041e \u0415\u041a\u0420\u0410\u041d\u0410", apps: "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418",
+            inputs: "\u0412\u0425\u041e\u0414\u0418", "input-order": "\u041f\u041e\u0420\u042f\u0414\u041e\u041a \u0412\u0425\u041e\u0414\u0406\u0412",
+            groups: "\u0413\u0420\u0423\u041f\u0418 \u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0406\u0412",
+            group: activeGroup ? activeGroup.name : "\u0413\u0420\u0423\u041f\u0410",
+            "group-members": "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418 \u0412 \u0413\u0420\u0423\u041f\u0406",
+            "delete-group": "\u0412\u0418\u0414\u0410\u041b\u0418\u0422\u0418 \u0413\u0420\u0423\u041f\u0423?",
             name: nameTitle };
           var spHints = {
-            root: "OK select \u00b7 \u2039 \u203a change \u00b7 BACK close",
-            apps: "OK show/hide \u00b7 BACK back",
-            inputs: "OK rename \u00b7 \u2039 \u203a show/hide \u00b7 BACK back",
-            "input-order": "\u2039 \u203a reorder \u00b7 BACK back",
-            groups: "OK select \u00b7 BACK back",
-            group: "OK select \u00b7 BACK back",
-            "group-members": "OK add/remove \u00b7 BACK back",
-            "delete-group": "OK select \u00b7 BACK cancel",
-            name: "OK key \u00b7 BACK cancel"
+            root: "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u2039 \u203a: \u0437\u043c\u0456\u043d\u0438\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0437\u0430\u043a\u0440\u0438\u0442\u0438",
+            apps: "OK: \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0447\u0438 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            inputs: "OK: \u043f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u0443\u0432\u0430\u0442\u0438 \u00b7 \u2039 \u203a: \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0447\u0438 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            "input-order": "\u2039 \u203a: \u043f\u0435\u0440\u0435\u0441\u0443\u043d\u0443\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            groups: "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            group: "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            "group-members": "OK: \u0434\u043e\u0434\u0430\u0442\u0438 \u0447\u0438 \u043f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438\u0441\u044f",
+            "delete-group": "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
+            name: "OK: \u0432\u0432\u0435\u0441\u0442\u0438 \u0441\u0438\u043c\u0432\u043e\u043b \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438"
           };
           spPanel.push(h("div", { style: box(56, 34, spW - 112, 26, {
             fontSize: 22, lineHeight: 26, fontWeight: "600",
             color: "#cbd5e1", letterSpacing: s(1)
-          }) }, [spTitles[this.settingsPage] || "HOME SETTINGS"]));
+          }) }, [spTitles[this.settingsPage] || "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f \u0413\u041e\u041b\u041e\u0412\u041d\u041e\u0413\u041e \u0415\u041a\u0420\u0410\u041d\u0410"]));
           spPanel.push(h("div", { style: box(56, 66, spW - 112, 20, {
             fontSize: 16, lineHeight: 20, fontWeight: "400", color: "#64748b"
           }) }, [spHints[this.settingsPage] || ""]));
@@ -3368,7 +3379,7 @@
                   color: kbFocused ? "#ffffff" : (isDone ? "#7dd3fc" : "#94a3b8"),
                   overflow: "hidden"
                 })
-              }, [KB_CELLS[kb]]));
+              }, [KB_LABELS[KB_CELLS[kb]] || KB_CELLS[kb]]));
             }
           } else {
             var spRows = this.settingsRows();
@@ -3379,7 +3390,7 @@
             if (!spRows.length) {
               spPanel.push(label(56, spListY + 8, 24,
                 (this.settingsPage === "inputs" || this.settingsPage === "input-order") ?
-                  "no inputs reported" : "no apps reported",
+                  "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e" : "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e",
                 "#475569", 500));
             }
             for (var ri = spFirst; ri < spRows.length && ri < spFirst + spVisible; ri++) {
@@ -3406,12 +3417,12 @@
                 }) }, [spRow.sub]));
               }
               if (spRow.value) {
-                var valPositive = spRow.value === "on" || spRow.value === "shown" || spRow.value === "custom" || spRow.value === "member";
-                var valAccent = spRow.value === "12-hour" || spRow.value === "boot" ||
-                  /min$/.test(spRow.value) ||
-                  (spRow.kind === "boot-input" && spRow.value !== "off") ||
-                  (spRow.kind === "wallpaper" && spRow.value !== "Minimal Dark") ||
-                  (spRow.kind === "input-order-item" && spRow.value !== "hidden");
+                var valPositive = spRow.value === "\u0443\u0432\u0456\u043c\u043a." || spRow.value === "\u043f\u043e\u043a\u0430\u0437\u0430\u043d\u043e" || spRow.value === "\u0441\u0432\u043e\u044f \u043d\u0430\u0437\u0432\u0430" || spRow.value === "\u0443 \u0433\u0440\u0443\u043f\u0456";
+                var valAccent = spRow.value === "12 \u0433\u043e\u0434" || spRow.value === "\u0441\u0442\u0430\u0440\u0442" ||
+                  / \u0445\u0432$/.test(spRow.value) ||
+                  (spRow.kind === "boot-input" && spRow.value !== "\u0432\u0438\u043c\u043a.") ||
+                  (spRow.kind === "wallpaper" && spRow.value !== "\u0422\u0435\u043c\u043d\u0438\u0439 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u0456\u0437\u043c") ||
+                  (spRow.kind === "input-order-item" && spRow.value !== "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e");
                 spInner.push(h("div", { style: box(spW - 112 - 248, (rowCardH - 36) / 2, 194, 34, {
                   borderRadius: 18,
                   padding: "0 " + s(14),
@@ -3468,7 +3479,7 @@
           var menuRows = [label(48, 40, 36, this.appMenu.label, "#f8fafc", 600, {
             width: 624, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
           })];
-          ["Move", "Hide from Home"].forEach(function (choice, mi) {
+          ["\u041f\u0435\u0440\u0435\u043c\u0456\u0441\u0442\u0438\u0442\u0438", "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430"].forEach(function (choice, mi) {
             var picked = vm.appMenuIndex === mi;
             menuRows.push(h("div", {
               attrs: { role: "button", "aria-label": choice, tabindex: picked ? "0" : "-1" },

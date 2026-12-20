@@ -28,7 +28,7 @@
       var response = sdk.me.req(module).getData(key, argument);
       var value = response && response.result;
       if (!Array.isArray(value)) {
-        throw new Error(module + "." + key + " did not return a list");
+        throw new Error(module + "." + key + " \u043d\u0435 \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0432 \u0441\u043f\u0438\u0441\u043e\u043a");
       }
       return value.slice();
     }
@@ -44,9 +44,9 @@
       // Keep the last good list on a failed read, but accept a successful empty
       // list. One failed service must not hide the other.
       try { apps = readList("app-service", "getAppList", { sceneCode: "launcher" }); }
-      catch (error) { errors.push("Apps: " + error.message); }
+      catch (error) { errors.push("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438: " + error.message); }
       try { sources = readList("all-inputs", "getAllInputsData"); }
-      catch (error) { errors.push("Inputs: " + error.message); }
+      catch (error) { errors.push("\u0412\u0445\u043e\u0434\u0438: " + error.message); }
       reading = false;
       var waiting = errors.length > 0 || apps.length === 0 || sources.length === 0;
       var retrying = waiting && attempt < delays.length;
@@ -101,15 +101,15 @@
         var item = apps.filter(function (app) {
           return app && String(app.appId) === String(appId);
         })[0];
-        if (!item) throw new Error("App is not in the current native app list");
+        if (!item) throw new Error("\u0426\u044c\u043e\u0433\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
         // Same availability/detail query the stock launcher uses (1aWR.xi).
         var response = sdk.me.req("app-service").getData("getAppInfo",
           { appId: String(appId), url: "", checkRange: 1 });
         var info = response && response.result;
-        if (!info) throw new Error("App is unavailable or restricted");
+        if (!info) throw new Error("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0438\u0439 \u0430\u0431\u043e \u0437\u0430\u0431\u043b\u043e\u043a\u043e\u0432\u0430\u043d\u0438\u0439");
         if (typeof info === "object" && info.appId != null &&
             String(info.appId) !== String(appId)) {
-          throw new Error("App details do not match the requested app");
+          throw new Error("\u0422\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440 \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0432 \u0434\u0430\u043d\u0456 \u0456\u043d\u0448\u043e\u0433\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443");
         }
         var detail = typeof info === "object" && info ? info : {};
         // Mirrors the stock tileOpenAction/MP.start object shape. No bypass
@@ -130,7 +130,7 @@
         if (!validId || !sources.some(function (source) {
           return source && source.sourceId === sourceId;
         })) {
-          throw new Error("Input is not in the current native source list");
+          throw new Error("\u0426\u044c\u043e\u0433\u043e \u0432\u0445\u043e\u0434\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
         }
         return sdk.me.req("all-inputs").invoke("changeSourceTo", sourceId, "launcher");
       }

@@ -17,8 +17,8 @@ const WIDTH = 1920;
 const HEIGHT = 1080;
 const ART_DIR = path.join(__dirname, 'input-art');
 const PRESETS = [
-  { id: 'fjord', label: 'Nordic Fjord', file: 'wallpaper-fjord.jpg' },
-  { id: 'waves', label: 'Obsidian Waves', file: 'wallpaper-waves.jpg' }
+  { id: 'fjord', label: '\u041f\u0456\u0432\u043d\u0456\u0447\u043d\u0438\u0439 \u0444\u0456\u043e\u0440\u0434', file: 'wallpaper-fjord.jpg' },
+  { id: 'waves', label: '\u041e\u0431\u0441\u0438\u0434\u0456\u0430\u043d\u043e\u0432\u0456 \u0445\u0432\u0438\u043b\u0456', file: 'wallpaper-waves.jpg' }
 ];
 
 const CRC_TABLE = (() => {
