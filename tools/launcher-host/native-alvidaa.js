@@ -268,7 +268,7 @@
           prefs: {
             hiddenApps: [], onlyApps: [], hiddenInputs: [], inputOrder: [],
             customNames: {}, lastUsed: null,
-            autoSwitch: false, bootInput: "", recentOrder: true, recent: {}, favorites: [],
+            autoSwitch: false, bootInput: "", recentOrder: true, recent: {},
             idleMinutes: 0, clock12h: false, wallpaper: "fjord", groups: []
           }
         };
@@ -324,7 +324,6 @@
             bootInput: bootInput,
             recentOrder: isTruthy(readPref("alvidaa_recent_order", true)),
             recent: readPref("alvidaa_recent", {}),
-            favorites: readPref("alvidaa_favorites", []),
             idleMinutes: Number(readPref("alvidaa_idle_minutes", 0)) || 0,
             clock12h: isTruthy(readPref("alvidaa_clock_12h", false)),
             wallpaper: typeof savedWall === "string" && savedWall.trim() ? savedWall.trim() : "fjord",
@@ -1101,9 +1100,6 @@
           writePref("alvidaa_wallpaper", next);
           this.readPrefs();
         },
-        isFavorite: function (app) {
-          return Boolean(app && inAppList((this.prefs && this.prefs.favorites) || [], app));
-        },
         clockParts: function () {
           var hrs = this.now.getHours();
           var mins = p2(this.now.getMinutes());
@@ -1197,16 +1193,13 @@
           var vm = this, rows = [];
           if (this.settingsPage === "name") return rows;
           if (this.settingsPage === "apps") {
-            var favs = (this.prefs && this.prefs.favorites) || [];
             this.allApps().forEach(function (app) {
               var visible = vm.appVisible(app);
-              var pinned = inAppList(favs, app);
               rows.push({
                 kind: "app", app: app,
-                label: (pinned ? "\u2605 " : "") + app.appName,
+                label: app.appName,
                 value: visible ? "shown" : "hidden",
-                speak: app.appName + ", " + (visible ? "shown" : "hidden") +
-                  (pinned ? ", pinned" : "")
+                speak: app.appName + ", " + (visible ? "shown" : "hidden")
               });
             });
             return rows;
@@ -1481,22 +1474,6 @@
           writePref("alvidaa_hidden_apps", keep);
           this.readPrefs();
         },
-        togglePin: function (app) {
-          if (!app || app.appId == null) return;
-          var favs = Array.isArray(this.prefs.favorites) ? this.prefs.favorites.slice() : [];
-          var id = String(app.appId);
-          var at = -1;
-          for (var i = 0; i < favs.length; i++) {
-            if (String(favs[i]) === id) { at = i; break; }
-          }
-          if (at >= 0) favs.splice(at, 1);
-          else {
-            if (favs.length >= 5) { this.showToast("favorites are full"); return; }
-            favs.push(id);
-          }
-          writePref("alvidaa_favorites", favs);
-          this.readPrefs();
-        },
         clearOnlyList: function () {
           writePref("alvidaa_only_apps", []);
           this.readPrefs();
@@ -1755,7 +1732,6 @@
           else if (row.kind === "recent") this.toggleRecentOrder();
           else if (row.kind === "clock12h") this.toggleClock12h();
           else if (row.kind === "wallpaper") this.cycleWallpaper(dir);
-          else if (row.kind === "app") this.togglePin(row.app);
           else if (row.kind === "input") this.toggleInputVisible(row.input);
           else if (row.kind === "input-order-item") this.moveInput(row.input, dir);
           else if (row.kind === "idle") this.cycleIdle(dir);
@@ -2272,7 +2248,6 @@
 
         function overlayCell(app, selected, index, x, y, cellW) {
           var icon = vm.appIcon(app);
-          var pinned = vm.isFavorite(app);
           var tileH = OVERLAY_CELL - 24;
           var cell = [];
           if (selected) {
@@ -2282,12 +2257,6 @@
               backgroundImage: "radial-gradient(circle at 50% 38%, " +
                 brandGlow(app.appName, 0.24) + ", rgba(255,255,255,0.05) 42%, rgba(0,0,0,0) 76%)"
             }) }));
-          }
-          if (pinned) {
-            cell.push(h("div", { style: box(cellW - 28, 10, 18, 18, {
-              fontSize: 13, lineHeight: 18, textAlign: "right",
-              color: selected ? "rgba(251,191,36,0.95)" : "rgba(251,191,36,0.52)"
-            }) }, ["\u2605"]));
           }
           var iconX = (cellW - ICON) / 2;
           if (icon) {
@@ -3065,16 +3034,6 @@
               fontSize: s(16), fontWeight: "500", color: "#64748b"
             } }, [shown ? ((this.overlayIndex + 1) + " of " + shown + (shown === 1 ? " app" : " apps")) : "0 apps"])
           ];
-          if (focusedApp && this.isFavorite(focusedApp)) {
-            metaChildren.push(h("span", { style: {
-              display: "inline-block", verticalAlign: "middle",
-              marginLeft: s(12), padding: s(2) + " " + s(10), borderRadius: s(8),
-              backgroundColor: "rgba(251,191,36,0.14)",
-              border: "1px solid rgba(251,191,36,0.32)",
-              fontSize: s(12), lineHeight: s(18), fontWeight: "600",
-              letterSpacing: s(1), color: "#fbbf24"
-            } }, ["\u2605 PINNED"]));
-          }
           var panel = [
             // Subtle focused-app ambient studio spotlight in the upper-left corner.
             h("div", { style: box(0, 0, panelW, 320, {
@@ -3214,7 +3173,7 @@
             name: nameTitle };
           var spHints = {
             root: "OK select \u00b7 \u2039 \u203a change \u00b7 BACK close",
-            apps: "OK show/hide \u00b7 \u2039 \u203a pin \u00b7 BACK back",
+            apps: "OK show/hide \u00b7 BACK back",
             inputs: "OK rename \u00b7 \u2039 \u203a show/hide \u00b7 BACK back",
             "input-order": "\u2039 \u203a reorder \u00b7 BACK back",
             groups: "OK select \u00b7 BACK back",
