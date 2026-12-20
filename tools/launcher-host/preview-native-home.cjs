@@ -491,10 +491,17 @@ function buildPage(options = {}) {
     // browser pass: the redraw-only listener made keyboard a no-op). handleKey
     // returns whether it consumed the key; consumed keys preventDefault so
     // arrows and Enter never scroll the page.
+    // keyDown/keyUp are the component's long-OK layer over handleKey (hold
+    // Enter on an app for the Move / Hide menu); the late draw paints the menu
+    // the hold timer opens.
     'document.addEventListener("keydown", function (e) {\n' +
-    '  var handled = v.handleKey(e.keyCode);\n' +
+    '  var handled = v.keyDown ? v.keyDown(e.keyCode) : v.handleKey(e.keyCode);\n' +
     '  draw();\n' +
+    '  if (e.keyCode === 13) setTimeout(draw, 700);\n' +
     '  if (handled) e.preventDefault();\n' +
+    '});\n' +
+    'document.addEventListener("keyup", function (e) {\n' +
+    '  if (v.keyUp && v.keyUp(e.keyCode)) { draw(); e.preventDefault(); }\n' +
     '});\n' +
     // The control strip is preview chrome, not the product: it drives the same
     // public state the deep links select, so a reviewer can walk layers with

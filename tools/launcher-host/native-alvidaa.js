@@ -22,8 +22,12 @@
  */
 (function (root) {
   "use strict";
-  // 5 sculptural cards at 1920px: 112 + 5*320 + 4*24 = 1808 (symmetric 112px margins).
-  var DOCK_SIZE = 320, DOCK_HEIGHT = 248, DOCK_GAP = 24, DOCK_PAGE = 5;
+  // Apps, inputs and settings rows, clean-home style: six square tiles fill
+  // the 1696px between the 112px margins (6*216 + 5*80 = 1696). Each row
+  // slides instead of paging.
+  var ROW_TILE = 216, ROW_GAP = 80, ROW_PITCH = ROW_TILE + ROW_GAP, ROW_VISIBLE = 6;
+  // Holding OK this long on an app or input opens the Move / Hide menu.
+  var HOLD_MS = 650;
   // The overlay sits on an 8px grid (1792-wide panel, 7 columns, 56px padding
   // and 56px gutters -> 192x144 dark-glass app tiles inside 168px slots).
   var OVERLAY_COLS = 7, OVERLAY_CELL = 168, OVERLAY_PAD = 56, OVERLAY_GUTTER = 56;
@@ -265,8 +269,9 @@
           outgoingArt: "", outgoingArtId: null,
           artIncomingOpacity: 1,
           outgoingArtOpacity: 1,
+          appMenu: null, appMenuIndex: 0, moving: false, moveOrder: null, moveZone: "",
           prefs: {
-            hiddenApps: [], onlyApps: [], hiddenInputs: [], inputOrder: [],
+            hiddenApps: [], onlyApps: [], hiddenInputs: [], inputOrder: [], appOrder: [],
             customNames: {}, lastUsed: null,
             autoSwitch: false, bootInput: "", recentOrder: true, recent: {},
             idleMinutes: 0, clock12h: false, wallpaper: "fjord", groups: []
@@ -318,6 +323,7 @@
             onlyApps: readPref("alvidaa_only_apps", []),
             hiddenInputs: readPref("alvidaa_hidden_inputs", []),
             inputOrder: readPref("alvidaa_input_order", []),
+            appOrder: readPref("alvidaa_app_order", []),
             customNames: readPref("alvidaa_custom_names", {}),
             lastUsed: readPref("alvidaa_last_used", null),
             autoSwitch: isTruthy(readPref("alvidaa_auto_switch", false)),
@@ -507,13 +513,19 @@
           if (root.addEventListener) root.addEventListener("resize", this._resize);
           this.routeFocus();
           this._keyDown = function (event) {
-            if (sdk.router.isCurrentPathEqualTo("/Launcher") && vm.handleKey(event.keyCode)) {
+            if (sdk.router.isCurrentPathEqualTo("/Launcher") && vm.keyDown(event.keyCode)) {
               event.stopPropagation();
               vm.announce();
             }
           };
+          this._keyUp = function (event) {
+            if (sdk.router.isCurrentPathEqualTo("/Launcher") && vm.keyUp(event.keyCode)) {
+              event.stopPropagation();
+            }
+          };
           if (root.document && root.document.body) {
             root.document.body.addEventListener("key-down", this._keyDown);
+            root.document.body.addEventListener("key-up", this._keyUp);
           }
           root.AlvidaaNativeActive = this;
         },
@@ -555,8 +567,12 @@
             clearTimeout(this._idleFadeTimer);
             this._idleFadeTimer = null;
           }
+          this.cancelHold();
+          this.appMenu = null;
+          if (this.moving) this.endMove(false);
           if (root.document && root.document.body) {
             root.document.body.removeEventListener("key-down", this._keyDown);
+            root.document.body.removeEventListener("key-up", this._keyUp);
           }
           if (root.removeEventListener) root.removeEventListener("resize", this._resize);
           if (root.AlvidaaNativeActive === this) root.AlvidaaNativeActive = null;
@@ -565,6 +581,9 @@
           // [custom] apps is now the landing view; inputs move one step up.
           this.zone = "apps";
           this.overlay = false;
+          this.cancelHold();
+          this.appMenu = null;
+          if (this.moving) this.endMove(false);
           this.closeSettings();
           this.dock = this.smartIndex();
           this.app = 0;
@@ -672,13 +691,18 @@
           if (colour) this.tintColour = colour;
           this.tintOpacity = colour ? 1 : 0;
         },
-        dockItems: function () { return this.sources; },
+        dockItems: function () {
+          if (!this.moving || this.moveZone !== "dock") return this.sources;
+          return this.orderBy(this.sources, this.moveOrder, "sourceId");
+        },
         appItems: function () {
           // [custom] The apps row is a full gallery of installed apps
-          // (recent-sorted), paged 5 at a time with the edge chevrons.
+          // (recent-sorted unless the owner moved apps), on one sliding track.
           // Settings & Launcher moved to their own third band (see systemItems).
           var items = [];
-          var apps = this.apps || [];
+          var order = this.moving && this.moveZone === "apps" ? this.moveOrder :
+            (this.prefs && this.prefs.appOrder);
+          var apps = this.orderBy(this.apps || [], order, "appId");
           for (var i = 0; i < apps.length; i++) {
             var app = apps[i];
             items.push({
@@ -700,15 +724,183 @@
             { kind: "launcher", label: "Launcher", glyph: "\u2630", sub: "Home settings", accent: "#38bdf8" }
           ];
         },
-        dockStart: function () {
-          var n = this.dockItems().length;
-          if (n <= DOCK_PAGE) return 0;
-          return Math.max(0, Math.min(this.dock - 2, n - DOCK_PAGE));
+        // The first of the six tiles on screen; focus rides the third slot.
+        rowStart: function (count, index) {
+          if (count <= ROW_VISIBLE) return 0;
+          return Math.max(0, Math.min(index - 2, count - ROW_VISIBLE));
         },
-        appStart: function () {
-          var n = this.appItems().length;
-          if (n <= DOCK_PAGE) return 0;
-          return Math.max(0, Math.min(this.app - 2, n - DOCK_PAGE));
+        dockStart: function () { return this.rowStart(this.dockItems().length, this.dock); },
+        appStart: function () { return this.rowStart(this.appItems().length, this.app); },
+        // Items whose id is in `order` come first, in that order; the rest keep
+        // their current order. Used for the apps row (alvidaa_app_order, which
+        // the overlay ignores) and for the live order while a row is moving.
+        orderBy: function (list, order, idKey) {
+          if (!Array.isArray(order) || !order.length) return list;
+          var byId = {}, used = {}, out = [];
+          for (var i = 0; i < list.length; i++) byId[String(list[i][idKey])] = list[i];
+          for (var j = 0; j < order.length; j++) {
+            var id = String(order[j]);
+            if (byId[id] && !used[id]) { used[id] = true; out.push(byId[id]); }
+          }
+          for (var k = 0; k < list.length; k++) {
+            if (!used[String(list[k][idKey])]) out.push(list[k]);
+          }
+          return out;
+        },
+        rowItems: function (zone) { return zone === "dock" ? this.dockItems() : this.appItems(); },
+        rowItemId: function (zone, item) { return String(zone === "dock" ? item.sourceId : item.appId); },
+        rowIndexKey: function (zone) { return zone === "dock" ? "dock" : "app"; },
+        // ---- long OK on an app or an input: Move / Hide from Home -------------
+        // The TV listener calls keyDown/keyUp; handleKey stays the plain
+        // one-event-per-press path the tests drive. A short press acts on
+        // key-up. If this firmware never sends key-up, the hold timer decides:
+        // repeated OK key-downs mean held (menu), none means a tap.
+        // The Settings row has no menu: hiding its Launcher door would lock
+        // the owner out of Home settings.
+        canHold: function () {
+          if (this.idle || this.settings || this.overlay || this.appMenu || this.moving) return false;
+          if (this.autoSwitchAt) return false;
+          if (this.zone === "dock") return Boolean(this.dockItems()[this.dock]);
+          if (this.zone !== "apps") return false;
+          var item = this.appItems()[this.app];
+          return Boolean(item && item.kind === "app");
+        },
+        keyDown: function (code) {
+          if (code === keys.ENTER) {
+            var now = Date.now();
+            var gap = now - (this._lastEnterAt || 0);
+            this._lastEnterAt = now;
+            if (this._hold) { this._hold.repeats++; return true; }
+            // The OK that opened the menu may still be repeating.
+            if (this._holdTail && gap < 250) return true;
+            this._holdTail = false;
+            if (this.canHold()) { this.beginHold(); return true; }
+          } else {
+            this.cancelHold();
+          }
+          return this.handleKey(code);
+        },
+        keyUp: function (code) {
+          // Any key-up proves this firmware sends them, so a later OK hold
+          // with no auto-repeat is still read as a hold.
+          this._keyUpSeen = true;
+          if (code !== keys.ENTER) return false;
+          this._holdTail = false;
+          var hold = this._hold;
+          if (!hold) return false;
+          this.cancelHold();
+          this.activate();
+          return true;
+        },
+        beginHold: function () {
+          var vm = this;
+          this.armIdle();
+          this._hold = {
+            repeats: 0,
+            timer: setTimeout(function () { vm.holdTimeout(); }, HOLD_MS)
+          };
+        },
+        cancelHold: function () {
+          if (this._hold) clearTimeout(this._hold.timer);
+          this._hold = null;
+        },
+        holdTimeout: function () {
+          var hold = this._hold;
+          if (!hold) return;
+          this._hold = null;
+          if (hold.repeats > 0 || this._keyUpSeen) {
+            var zone = this.zone;
+            var item = this.rowItems(zone)[this[this.rowIndexKey(zone)]];
+            if (!item) return;
+            this.appMenu = {
+              zone: zone, id: this.rowItemId(zone, item),
+              label: zone === "dock" ? this.sourceName(item) : item.label
+            };
+            this.appMenuIndex = 0;
+            this._holdTail = true;
+            this.announce();
+          } else {
+            this.activate();
+          }
+        },
+        chooseAppMenu: function () {
+          var menu = this.appMenu;
+          this.appMenu = null;
+          if (!menu) return;
+          var vm = this;
+          if (this.appMenuIndex === 0) {
+            this.moveOrder = this.rowItems(menu.zone).map(function (item) {
+              return vm.rowItemId(menu.zone, item);
+            });
+            this.moveZone = menu.zone;
+            this._moveFrom = menu.id;
+            this.moving = true;
+            this.showToast("\u2039 \u203a move \u00b7 OK drops \u00b7 Back cancels", 4000);
+            return;
+          }
+          if (menu.zone === "dock") {
+            var input = null;
+            for (var i = 0; i < this.sources.length; i++) {
+              if (String(this.sources[i].sourceId) === menu.id) { input = this.sources[i]; break; }
+            }
+            if (!input) return;
+            this.toggleInputVisible(input); // refuses to hide the last input
+            if (!this.inputVisible(input)) {
+              this.showToast(menu.label + " hidden \u00b7 Home settings \u203a Inputs shows it again", 4000);
+            }
+            return;
+          }
+          var app = this.appById(menu.id);
+          if (!app) return;
+          var only = this.prefs && this.prefs.onlyApps;
+          if (Array.isArray(only) && only.length) {
+            this.showToast("the only-list overrides visibility");
+            return;
+          }
+          this.toggleAppVisible(app);
+          this.showToast(menu.label + " hidden \u00b7 Home settings \u203a Apps shows it again", 4000);
+        },
+        moveItem: function (dir) {
+          var key = this.rowIndexKey(this.moveZone);
+          var order = this.moveOrder ? this.moveOrder.slice() : [];
+          var at = this[key], to = at + dir;
+          if (to < 0 || to >= order.length) return;
+          var t = order[at];
+          order[at] = order[to];
+          order[to] = t;
+          this.moveOrder = order;
+          this[key] = to;
+        },
+        endMove: function (commit) {
+          var order = this.moveOrder, from = this._moveFrom, zone = this.moveZone;
+          if (this.moving) this.toastUntil = 0; // drop the move hint with the move
+          this.moving = false;
+          this.moveOrder = null;
+          this.moveZone = "";
+          this._moveFrom = null;
+          if (commit && order) {
+            if (zone === "dock") {
+              // Hidden inputs keep a place after the visible ones, so the
+              // Settings > Inputs reorder page still lists every port.
+              var rest = this.allInputs().map(function (input) { return String(input.sourceId); })
+                .filter(function (id) { return order.indexOf(id) < 0; });
+              writePref("alvidaa_input_order", order.concat(rest));
+            } else {
+              writePref("alvidaa_app_order", order);
+            }
+            this.readPrefs();
+            return;
+          }
+          var items = this.rowItems(zone), key = this.rowIndexKey(zone);
+          for (var i = 0; i < items.length; i++) {
+            if (this.rowItemId(zone, items[i]) === from) { this[key] = i; break; }
+          }
+          this.clamp();
+        },
+        resetAppOrder: function () {
+          writePref("alvidaa_app_order", []);
+          this.readPrefs();
+          this.clamp();
         },
         // --- groups in the apps overlay (issue #57) ---------------------------
         appById: function (id) {
@@ -1202,6 +1394,14 @@
                 speak: app.appName + ", " + (visible ? "shown" : "hidden")
               });
             });
+            var appOrder = this.prefs && this.prefs.appOrder;
+            if (Array.isArray(appOrder) && appOrder.length) {
+              rows.push({
+                kind: "reset-app-order", label: "Reset app order",
+                sub: "moved apps return to " + (this.prefs.recentOrder ? "recently-used" : "TV") + " order",
+                speak: "Reset app order"
+              });
+            }
             return rows;
           }
           if (this.settingsPage === "inputs") {
@@ -1723,6 +1923,7 @@
           else if (row.kind === "input") this.openNameEditor(row.input);
           else if (row.kind === "reset-name") this.resetName(row.input);
           else if (row.kind === "reset-input-order") this.resetInputOrder();
+          else if (row.kind === "reset-app-order") this.resetAppOrder();
         },
         nudgeSettingsRow: function (dir) {
           var row = this.settingsRows()[this.settingsIndex];
@@ -1843,6 +2044,8 @@
               var row = this.settingsRows()[this.settingsIndex];
               label = row && (row.speak || row.label);
             }
+          } else if (this.appMenu) {
+            label = ["Move", "Hide from Home"][this.appMenuIndex];
           } else if (this.overlay) {
             var app = this.overlayList()[this.overlayIndex];
             label = app && app.appName;
@@ -1868,6 +2071,20 @@
             var handled = this.handleSettingsKey(code);
             if (handled && this.autoSwitchAt) this.cancelAutoSwitch();
             return handled;
+          }
+          if (this.appMenu) {
+            if (code === keys.BACK || code === keys.RETURN) { this.appMenu = null; return true; }
+            if (code === keys.ENTER) { this.chooseAppMenu(); return true; }
+            if (code === keys.UP || code === keys.LEFT) { this.appMenuIndex = 0; return true; }
+            if (code === keys.DOWN || code === keys.RIGHT) { this.appMenuIndex = 1; return true; }
+            return false;
+          }
+          if (this.moving) {
+            if (code === keys.BACK || code === keys.RETURN) { this.endMove(false); return true; }
+            if (code === keys.ENTER) { this.endMove(true); return true; }
+            if (code === keys.LEFT) { this.moveItem(-1); return true; }
+            if (code === keys.RIGHT) { this.moveItem(1); return true; }
+            return code === keys.UP || code === keys.DOWN;
           }
           if (this.overlay) {
             if (code === keys.BACK || code === keys.RETURN) { this.closeOverlay(); return true; }
@@ -2228,10 +2445,72 @@
             transform: (focused && !reduceMotion) ? "scale(1.06)" : "scale(1)"
           };
         }
-        function cardStyle(x, y, focused) {
-          var glass = glassSurface(focused, 32);
+        // A square glass tile for rows whose art is not a full icon (inputs,
+        // settings doors). The row's wrapper does the focus scale.
+        function glassTile(x, y, focused, children, attrs) {
+          var glass = glassSurface(focused, 46);
           glass.overflow = "hidden";
-          return box(x, y, DOCK_SIZE, DOCK_HEIGHT, glass);
+          glass.transform = "none";
+          return h("div", { attrs: attrs, style: box(x, y, ROW_TILE, ROW_TILE, glass) }, children);
+        }
+        // One clean-home style row: six square tiles on a track that slides
+        // with translateX, a name under each tile, tiles outside the six-wide
+        // window dimmed, and one focus ring that slides along the track.
+        // `y` is the top of the tiles. tile(i, focused) returns
+        // { key, attrs, visual, label, onClick }.
+        function slidingRow(name, y, count, focusIdx, focusOn, startIdx, lifted, tile) {
+          var track = [];
+          for (var ti = 0; ti < count; ti++) {
+            var tFocused = focusOn && focusIdx === ti;
+            var t = tile(ti, tFocused);
+            var inView = ti >= startIdx && ti < startIdx + ROW_VISIBLE;
+            track.push(h("div", {
+              key: t.key,
+              attrs: t.attrs,
+              style: box(ti * ROW_PITCH, 0, ROW_TILE, ROW_TILE + 56, {
+                opacity: inView ? "1" : "0.35",
+                transform: tFocused && lifted ? "translateY(" + s(-14) + ")" : "none",
+                transition: reduceMotion ? "none" : "opacity 220ms ease-out, transform 180ms ease-out"
+              }),
+              on: { click: t.onClick }
+            }, [
+              h("div", { style: box(0, 0, ROW_TILE, ROW_TILE, {
+                transform: tFocused ? "scale(1.09)" : "scale(1)",
+                transformOrigin: "50% 50%",
+                transition: reduceMotion ? "none" : "transform 180ms ease-out"
+              }) }, [t.visual]),
+              h("div", { style: box(-ROW_GAP / 2, ROW_TILE + 18, ROW_PITCH, 34, {
+                fontSize: 24, lineHeight: 34, textAlign: "center",
+                fontWeight: tFocused ? "600" : "500",
+                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                color: tFocused ? "#ffffff" : "#b4c1d8",
+                textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+              }) }, [t.label])
+            ]));
+          }
+          if (count) {
+            track.push(h("div", {
+              key: name + "-ring",
+              attrs: { "aria-hidden": "true", "data-row-ring": name },
+              style: box(-16, -16, ROW_TILE + 32, ROW_TILE + 32, {
+                boxSizing: "border-box", borderRadius: 60, pointerEvents: "none",
+                border: s(3) + " solid " + (lifted ? "#38bdf8" : "rgba(255,255,255,0.92)"),
+                boxShadow: "0 0 " + s(24) + " rgba(255,255,255,0.28)",
+                visibility: focusOn ? "visible" : "hidden",
+                transform: "translate(" + s(focusIdx * ROW_PITCH) + ", " + s(lifted ? -14 : 0) + ")",
+                transition: reduceMotion ? "none" : "transform 220ms cubic-bezier(0.2,0.7,0.2,1)"
+              })
+            }));
+          }
+          return h("div", { key: name + "-clip", style: box(0, y - 44, 1920, 330, { overflow: "hidden" }) }, [
+            h("div", {
+              key: name + "-track",
+              style: box(112, 44, Math.max(1, count) * ROW_PITCH, ROW_TILE + 56, {
+                transform: "translateX(" + s(-startIdx * ROW_PITCH) + ")",
+                transition: reduceMotion ? "none" : "transform 220ms cubic-bezier(0.2,0.7,0.2,1)"
+              })
+            }, track)
+          ]);
         }
         // [custom] A small faux-glass capsule (pass #3) for the between-band
         // navigation cues: pill radius, translucent fill, inset highlight + lift.
@@ -2423,7 +2702,8 @@
           if (focus) {
             var live = signalOf(focus);
             var rawName = this.sourceName(focus);
-            var heroTitle = this.cleanDisplayName(rawName);
+            var heroTitle = (this.moving && this.moveZone === "dock" ? "Moving " : "") +
+              this.cleanDisplayName(rawName);
             var portLabel = text(focus.name);
             var showPort = portLabel && portLabel.toLowerCase() !== heroTitle.toLowerCase() ? portLabel : "";
             var focusIsBoot = this.isBootInput(focus);
@@ -2443,177 +2723,136 @@
         }
 
         var dock = this.dockItems(), start = this.dockStart();
-        var end = Math.min(dock.length, start + DOCK_PAGE);
         // [custom] section eyebrow restored just above the inputs row (the "n of m"
-        // counter stays gone; the edge chevrons signal more inputs off-screen).
+        // counter stays gone; dimmed tiles at the edges signal more inputs).
         nodes.push(label(112, 1756, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
+        // Device art inside a square input tile: a Cobalt-safe PNG data URI via
+        // background-image first, then div shapes, a glyph, or a drawn monitor.
+        function inputArt(pngUri, shapeName, glyph, focused, dim) {
+          if (pngUri) {
+            return [h("div", {
+              attrs: dim ? null : { "data-device-art": "png" },
+              style: box(16, 40, ROW_TILE - 32, 136, {
+                backgroundImage: "url(" + JSON.stringify(pngUri) + ")",
+                backgroundSize: "contain", backgroundPosition: "center",
+                backgroundRepeat: "no-repeat",
+                opacity: dim ? "0.35" : (focused ? "1" : "0.85"),
+                transition: "opacity 160ms ease-out"
+              })
+            })];
+          }
+          if (shapeName) {
+            return [h("div", { style: box((ROW_TILE - 72) / 2, 72, 72, 72, {
+              opacity: dim ? "0.65" : (focused ? "1" : "0.82")
+            }) }, deviceShapes(shapeName, focused, 72))];
+          }
+          if (glyph) {
+            return [h("div", { style: box(0, 70, ROW_TILE, 76, {
+              fontSize: 64, lineHeight: 76, textAlign: "center",
+              color: focused ? "#ffffff" : "#cbd5e1"
+            }) }, [glyph])];
+          }
+          var ink = dim ? "rgba(148,163,184,0.5)" :
+            (focused ? "rgba(255,255,255,0.9)" : "rgba(148,163,184,0.6)");
+          var mid = ROW_TILE / 2;
+          return [
+            h("div", { style: box(mid - 28, 84, 56, 34, {
+              border: Math.max(1, Math.round(3 * scale)) + "px solid " + ink, borderRadius: 6
+            }) }),
+            h("div", { style: box(mid - 2, 118, 4, 8, { backgroundColor: ink }) }),
+            h("div", { style: box(mid - 12, 126, 24, 3, { backgroundColor: ink }) })
+          ];
+        }
+
         if (!dock.length && !this._payloadReceived) {
+          // Placeholder tiles at final geometry until the first payload lands.
           var artTable = root.AlvidaaNativeDeviceArt;
           var fallbackPng = (artTable && artTable.pngs && artTable.pngFallback) ?
             allowedRaster(artTable.pngs[artTable.pngFallback]) : "";
           var fallbackShape = (artTable && artTable.fallback) || "";
-          for (var ph = 0; ph < DOCK_PAGE; ph++) {
-            var ghost = [];
-            if (fallbackPng) {
-              ghost.push(h("div", { style: box(30, 32, 260, 148, {
-                backgroundImage: "url(" + JSON.stringify(fallbackPng) + ")",
-                backgroundSize: "contain", backgroundPosition: "center",
-                backgroundRepeat: "no-repeat", opacity: 0.35
-              }) }));
-            } else if (fallbackShape) {
-              ghost.push(h("div", { style: box((DOCK_SIZE - 56) / 2, 72, 56, 56, {
-                opacity: 0.65
-              }) }, deviceShapes(fallbackShape, false, 56)));
-            } else {
-              var ghostInk = "rgba(148,163,184,0.5)";
-              ghost.push(h("div", { style: box((DOCK_SIZE - 56) / 2, 78, 56, 34, {
-                border: Math.max(1, Math.round(3 * scale)) + "px solid " + ghostInk, borderRadius: 6
-              }) }));
-              ghost.push(h("div", { style: box(DOCK_SIZE / 2 - 2, 112, 4, 8, { backgroundColor: ghostInk }) }));
-              ghost.push(h("div", { style: box(DOCK_SIZE / 2 - 12, 120, 24, 3, { backgroundColor: ghostInk }) }));
-            }
-            nodes.push(h("div", {
-              attrs: { "data-dock-placeholder": "true", "aria-hidden": "true" },
-              style: cardStyle(112 + ph * (DOCK_SIZE + DOCK_GAP), 1794, false)
-            }, ghost));
+          for (var ph = 0; ph < ROW_VISIBLE; ph++) {
+            nodes.push(glassTile(112 + ph * ROW_PITCH, 1794, false,
+              inputArt(fallbackPng, fallbackPng ? "" : fallbackShape, "", false, true),
+              { "data-dock-placeholder": "true", "aria-hidden": "true" }));
           }
         } else if (!dock.length) {
           nodes.push(label(112, 1844, 28, "no inputs reported", "#475569", 500));
         }
 
-        for (var i = start; i < end; i++) {
-          var input = dock[i];
-          var focused = this.zone === "dock" && this.dock === i;
-          var liveInput = signalOf(input);
-          var isBoot = this.isBootInput(input);
-          var x = 112 + (i - start) * (DOCK_SIZE + DOCK_GAP);
-          var fullName = this.sourceName(input);
-          var displayName = this.cleanDisplayName(fullName);
-          var tile = [];
-          if (focused) {
-            tile.push(specularEdge(DOCK_SIZE, 28, 0.55));
-            tile.push(h("div", { style: box(0, 0, DOCK_SIZE, 196, {
-              pointerEvents: "none",
-              backgroundImage: "radial-gradient(circle at 50% 48%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%)"
-            }) }));
-          }
-          // Ultra-minimal top-left status dot (quiet emerald glow when live, sky BOOT when pinned).
-          if (liveInput) {
-            tile.push(h("div", { style: box(20, 19, 8, 8, {
-              borderRadius: 4, backgroundColor: "#10b981",
-              boxShadow: "0 0 10px rgba(16,185,129,0.8)"
-            }) }));
-            tile.push(h("div", { style: box(34, 14, 46, 18, {
-              fontSize: 12, lineHeight: 18, fontWeight: "700",
-              letterSpacing: s(1.4),
-              color: focused ? "#6ee7b7" : "#34d399"
-            }) }, ["LIVE"]));
-            if (isBoot) {
+        nodes.push(slidingRow("inputs", 1794, dock.length, this.dock, this.zone === "dock",
+          start, this.moving && this.moveZone === "dock", function (i, focused) {
+            var input = dock[i];
+            var liveInput = signalOf(input);
+            var isBoot = vm.isBootInput(input);
+            var fullName = vm.sourceName(input);
+            var tile = [];
+            // Ultra-minimal top-left status dot (quiet emerald glow when live, sky BOOT when pinned).
+            if (liveInput) {
+              tile.push(h("div", { style: box(20, 21, 8, 8, {
+                borderRadius: 4, backgroundColor: "#10b981",
+                boxShadow: "0 0 10px rgba(16,185,129,0.8)"
+              }) }));
+              tile.push(h("div", { style: box(34, 16, 46, 18, {
+                fontSize: 12, lineHeight: 18, fontWeight: "700",
+                letterSpacing: s(1.4),
+                color: focused ? "#6ee7b7" : "#34d399"
+              }) }, ["LIVE"]));
+              if (isBoot) {
+                tile.push(h("div", {
+                  attrs: { "data-boot-badge": "true" },
+                  style: box(82, 15, 52, 20, {
+                    borderRadius: 10,
+                    backgroundColor: "rgba(56,189,248,0.16)",
+                    border: "1px solid rgba(56,189,248,0.38)",
+                    fontSize: 11, lineHeight: 18, textAlign: "center",
+                    fontWeight: "700", letterSpacing: s(1),
+                    color: focused ? "#bae6fd" : "#7dd3fc"
+                  })
+                }, ["BOOT"]));
+              }
+            } else if (isBoot) {
+              tile.push(h("div", { style: box(20, 21, 8, 8, {
+                borderRadius: 4, backgroundColor: "#38bdf8",
+                boxShadow: "0 0 10px rgba(56,189,248,0.7)"
+              }) }));
               tile.push(h("div", {
                 attrs: { "data-boot-badge": "true" },
-                style: box(82, 13, 52, 20, {
-                  borderRadius: 10,
-                  backgroundColor: "rgba(56,189,248,0.16)",
-                  border: "1px solid rgba(56,189,248,0.38)",
-                  fontSize: 11, lineHeight: 18, textAlign: "center",
-                  fontWeight: "700", letterSpacing: s(1),
+                style: box(34, 16, 52, 18, {
+                  fontSize: 12, lineHeight: 18, fontWeight: "700",
+                  letterSpacing: s(1.4),
                   color: focused ? "#bae6fd" : "#7dd3fc"
                 })
               }, ["BOOT"]));
+            } else {
+              tile.push(h("div", { style: box(20, 22, 6, 6, {
+                borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
+              }) }));
             }
-          } else if (isBoot) {
-            tile.push(h("div", { style: box(20, 19, 8, 8, {
-              borderRadius: 4, backgroundColor: "#38bdf8",
-              boxShadow: "0 0 10px rgba(56,189,248,0.7)"
-            }) }));
-            tile.push(h("div", {
-              attrs: { "data-boot-badge": "true" },
-              style: box(34, 14, 52, 18, {
-                fontSize: 12, lineHeight: 18, fontWeight: "700",
-                letterSpacing: s(1.4),
-                color: focused ? "#bae6fd" : "#7dd3fc"
-              })
-            }, ["BOOT"]));
-          } else {
-            tile.push(h("div", { style: box(20, 20, 6, 6, {
-              borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
-            }) }));
-          }
-          // [custom] per-card remote hotkey numeral removed.
-          // Hardware asset: Cobalt-safe PNG data URI via background-image first,
-          // falling back cleanly to scaled div shapes when no PNGs are baked.
-          var pngUri = this.deviceArtPngForInput(input, fullName);
-          var shapeName = pngUri ? "" : this.deviceArtName(fullName);
-          if (pngUri) {
-            tile.push(h("div", {
-              attrs: { "data-device-art": "png" },
-              style: box(30, 32, 260, 148, {
-                backgroundImage: "url(" + JSON.stringify(pngUri) + ")",
-                backgroundSize: "contain", backgroundPosition: "center",
-                backgroundRepeat: "no-repeat",
-                opacity: focused ? 1 : 0.78,
-                transition: "opacity 160ms ease-out"
-              })
-            }));
-          } else if (shapeName) {
-            tile.push(h("div", { style: box((DOCK_SIZE - 56) / 2, 74, 56, 56, {
-              opacity: focused ? 1 : 0.82
-            }) }, deviceShapes(shapeName, focused, 56)));
-          } else if (text(input.glyph)) {
-            tile.push(h("div", { style: box(0, 72, DOCK_SIZE, 60, {
-              fontSize: 52, lineHeight: 60, textAlign: "center",
-              color: focused ? "#ffffff" : "#cbd5e1"
-            }) }, [text(input.glyph)]));
-          } else {
-            var ink = focused ? "rgba(255,255,255,0.9)" : "rgba(148,163,184,0.6)";
-            tile.push(h("div", { style: box((DOCK_SIZE - 56) / 2, 78, 56, 34, {
-              border: Math.max(1, Math.round(3 * scale)) + "px solid " + ink, borderRadius: 6
-            }) }));
-            tile.push(h("div", { style: box(DOCK_SIZE / 2 - 2, 112, 4, 8, { backgroundColor: ink }) }));
-            tile.push(h("div", { style: box(DOCK_SIZE / 2 - 12, 120, 24, 3, { backgroundColor: ink }) }));
-          }
-          tile.push(h("div", { style: box(24, DOCK_HEIGHT - 54, DOCK_SIZE - 48, 34, {
-            fontSize: 23, lineHeight: 34, textAlign: "left",
-            fontWeight: focused ? "600" : "500",
-            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            color: focused ? "#ffffff" : "#a5b4cc"
-          }) }, [displayName]));
-          if (focused) {
-            tile.push(h("div", { style: box(28, DOCK_HEIGHT - 9, 44, 3, {
-              borderRadius: 2,
-              backgroundColor: liveInput ? "#34d399" : (isBoot ? "#38bdf8" : "rgba(255,255,255,0.52)")
-            }) }));
-          }
-          var tileAttrs = {
-            role: "button", "data-dock-tile": "true",
-            "aria-label": fullName, tabindex: focused ? "0" : "-1"
-          };
-          if (isBoot) tileAttrs["data-boot-input"] = "true";
-          nodes.push(h("div", {
-            attrs: tileAttrs,
-            style: cardStyle(x, 1794, focused),
-            on: { click: function (index) {
-              return function () { vm.zone = "dock"; vm.dock = index; vm.activate(); };
-            }(i) }
-          }, tile));
-        }
-
-        // Subtle horizontal page edge chevrons when more inputs sit off-screen.
-        if (start > 0) {
-          nodes.push(h("div", { style: box(40, 1894, 44, 48, {
-            fontSize: 40, lineHeight: 48, textAlign: "center", fontWeight: "300",
-            color: "rgba(203,213,225,0.45)", pointerEvents: "none"
-          }) }, ["\u2039"]));
-        }
-        if (end < dock.length) {
-          nodes.push(h("div", { style: box(1836, 1894, 44, 48, {
-            fontSize: 40, lineHeight: 48, textAlign: "center", fontWeight: "300",
-            color: "rgba(203,213,225,0.45)", pointerEvents: "none"
-          }) }, ["\u203a"]));
-        }
+            var pngUri = vm.deviceArtPngForInput(input, fullName);
+            var shapeName = pngUri ? "" : vm.deviceArtName(fullName);
+            tile = tile.concat(inputArt(pngUri, shapeName, text(input.glyph), focused, false));
+            if (focused) {
+              tile.push(h("div", { style: box((ROW_TILE - 44) / 2, ROW_TILE - 16, 44, 3, {
+                borderRadius: 2,
+                backgroundColor: liveInput ? "#34d399" : (isBoot ? "#38bdf8" : "rgba(255,255,255,0.52)")
+              }) }));
+            }
+            var tileAttrs = {
+              role: "button", "data-dock-tile": "true",
+              "aria-label": fullName, tabindex: focused ? "0" : "-1"
+            };
+            if (isBoot) tileAttrs["data-boot-input"] = "true";
+            return {
+              key: "input-" + input.sourceId,
+              attrs: tileAttrs,
+              visual: glassTile(0, 0, focused, tile),
+              label: vm.cleanDisplayName(fullName),
+              onClick: function () { vm.zone = "dock"; vm.dock = i; vm.activate(); }
+            };
+          }));
 
         // Whisper-quiet bottom cue that pressing Down opens Favorites, Apps & Settings.
         // Fades out cleanly while a bottom toast or boot-switch countdown pill is active.
@@ -2658,14 +2897,14 @@
 
         var appItems = this.appItems();
         var appStartIdx = this.appStart();
-        var appEndIdx = Math.min(appItems.length, appStartIdx + DOCK_PAGE);
 
         if (this.zone === "apps") {
           var focusedItem = appItems[this.app];
           if (focusedItem) {
             var v2Title = focusedItem.kind === "apps" ? "All Apps" :
               focusedItem.kind === "settings" ? "TV Settings" :
-              focusedItem.kind === "launcher" ? "Home Settings" : focusedItem.label;
+              focusedItem.kind === "launcher" ? "Home Settings" :
+              (this.moving && this.moveZone === "apps" ? "Moving " : "") + focusedItem.label;
             // [custom] "Pinned favorite" sub + "Press OK to open" cue removed;
             // hero title nudged down to close the gap above the apps row.
             nodes.push(h("div", { style: box(112, rowY + 560, 1560, 96, {
@@ -2678,110 +2917,32 @@
         }
 
         // [custom] section eyebrow restored just above the apps row (the "n of m"
-        // meta stays gone; the edge chevrons signal overflow).
+        // meta stays gone; dimmed tiles at the edges signal overflow).
         nodes.push(label(112, rowY + 676, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
-        for (var ai = appStartIdx; ai < appEndIdx; ai++) {
-          var item = appItems[ai];
-          var appFocused = vm.zone === "apps" && vm.app === ai;
-          var tileX = 112 + (ai - appStartIdx) * (DOCK_SIZE + DOCK_GAP);
-          var children = [];
-          if (appFocused) {
-            children.push(specularEdge(DOCK_SIZE, 28, 0.55));
-            children.push(h("div", { style: box(0, 0, DOCK_SIZE, 196, {
-              pointerEvents: "none",
-              backgroundImage: item.kind === "app" ?
-                "radial-gradient(circle at 50% 44%, " + brandGlow(item.label, 0.24) + ", rgba(255,255,255,0.04) 44%, rgba(255,255,255,0) 72%)" :
-                "radial-gradient(circle at 50% 46%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%)"
-            }) }));
-          }
-          if (item.kind === "app") {
-            if (item.icon) {
-              // backgroundImage, never <img> — Cobalt fails to paint cached icons on <img>.
-              children.push(h("div", {
-                style: box((DOCK_SIZE - 108) / 2, 40, 108, 108, {
-                  borderRadius: 28, overflow: "hidden",
-                  backgroundColor: "rgba(9,13,22,0.56)",
-                  border: "1px solid " + (appFocused ? "rgba(255,255,255,0.30)" : "rgba(255,255,255,0.10)"),
-                  boxShadow: appFocused ?
-                    "0 12px 28px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.28)" :
-                    "0 8px 18px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.16)"
-                })
-              }, [
-                h("div", {
-                  attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
-                  style: box(8, 8, 92, 92, {
-                    backgroundImage: "url(" + JSON.stringify(item.icon) + ")",
-                    backgroundSize: "contain", backgroundPosition: "center",
-                    backgroundRepeat: "no-repeat",
-                    opacity: appFocused ? 1 : 0.88
-                  })
-                })
-              ]));
-            } else {
-              children.push(brandBadge(item.label, (DOCK_SIZE - 104) / 2, 42, 104, 24));
-            }
-          } else {
-            var doorPng = vm.doorArtPng(item.kind);
-            if (doorPng) {
-              children.push(h("div", {
-                attrs: { "data-door-art": item.kind },
-                style: box(30, 24, 260, 144, {
-                  backgroundImage: "url(" + JSON.stringify(doorPng) + ")",
+        // Apps row, clean-home style: bare icons that fill their rounded tile.
+        nodes.push(slidingRow("apps", rowY + 714, appItems.length, this.app, this.zone === "apps",
+          appStartIdx, this.moving && this.moveZone === "apps", function (ai) {
+            var item = appItems[ai];
+            return {
+              key: "app-" + item.appId,
+              attrs: { role: "button", "aria-label": item.label,
+                tabindex: vm.zone === "apps" && vm.app === ai ? "0" : "-1" },
+              visual: item.icon ? h("div", {
+                attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
+                style: box(0, 0, ROW_TILE, ROW_TILE, {
+                  borderRadius: 46,
+                  backgroundImage: "url(" + JSON.stringify(item.icon) + ")",
                   backgroundSize: "contain", backgroundPosition: "center",
-                  backgroundRepeat: "no-repeat",
-                  opacity: appFocused ? 1 : 0.80,
-                  transition: "opacity 160ms ease-out"
+                  backgroundRepeat: "no-repeat"
                 })
-              }));
-            } else {
-              children.push(h("div", { style: box(0, 62, DOCK_SIZE, 66, {
-                fontSize: 56, lineHeight: 66, textAlign: "center",
-                color: item.accent || (appFocused ? "#ffffff" : "#cbd5e1")
-              }) }, [item.glyph]));
-            }
-          }
-          children.push(h("div", { style: box(24, DOCK_HEIGHT - 70, DOCK_SIZE - 48, 32, {
-            fontSize: 22, lineHeight: 32, textAlign: "left",
-            fontWeight: appFocused ? "600" : "500",
-            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            color: appFocused ? "#ffffff" : "#b4c1d8"
-          }) }, [item.label]));
-          if (item.sub) {
-            children.push(h("div", { style: box(24, DOCK_HEIGHT - 40, DOCK_SIZE - 48, 24, {
-              fontSize: 17, lineHeight: 24, textAlign: "left",
-              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-              color: item.kind === "launcher" && appFocused ? "#7dd3fc" : "#8c9bb5"
-            }) }, [item.sub]));
-          }
-          if (item.kind === "launcher") {
-            children.push(h("div", { style: box(28, DOCK_HEIGHT - 9, appFocused ? 44 : 22, 3, {
-              borderRadius: 2, backgroundColor: appFocused ? "#38bdf8" : "rgba(56,189,248,0.42)",
-              transition: "width 160ms ease-out, background-color 160ms ease-out"
-            }) }));
-          }
-          nodes.push(h("div", {
-            attrs: { role: "button", "aria-label": item.label, tabindex: appFocused ? "0" : "-1" },
-            style: cardStyle(tileX, rowY + 714, appFocused),
-            on: { click: function (index) {
-              return function () { vm.zone = "apps"; vm.app = index; vm.activate(); };
-            }(ai) }
-          }, children));
-        }
-        if (appStartIdx > 0) {
-          nodes.push(h("div", { style: box(40, rowY + 814, 44, 48, {
-            fontSize: 40, lineHeight: 48, textAlign: "center", fontWeight: "300",
-            color: "rgba(203,213,225,0.45)", pointerEvents: "none"
-          }) }, ["\u2039"]));
-        }
-        if (appEndIdx < appItems.length) {
-          nodes.push(h("div", { style: box(1836, rowY + 814, 44, 48, {
-            fontSize: 40, lineHeight: 48, textAlign: "center", fontWeight: "300",
-            color: "rgba(203,213,225,0.45)", pointerEvents: "none"
-          }) }, ["\u203a"]));
-        }
+              }) : brandBadge(item.label, 0, 0, ROW_TILE, 46),
+              label: item.label,
+              onClick: function () { vm.zone = "apps"; vm.app = ai; vm.activate(); }
+            };
+          }));
 
         // ---- system row (Settings & Launcher): the third / bottom band ------
         // [custom] split off the apps row; reached by stepping Down past inputs.
@@ -2810,62 +2971,30 @@
             }) }, [sysFocus.kind === "launcher" ? "Home Settings" : "TV Settings"]));
           }
         }
-        for (var si = 0; si < sysItems.length; si++) {
-          var sItem = sysItems[si];
-          var sFocused = vm.zone === "system" && vm.sys === si;
-          var sX = 112 + si * (DOCK_SIZE + DOCK_GAP);
-          var sKids = [];
-          if (sFocused) {
-            sKids.push(specularEdge(DOCK_SIZE, 28, 0.55));
-            sKids.push(h("div", { style: box(0, 0, DOCK_SIZE, 196, {
-              pointerEvents: "none",
-              backgroundImage: "radial-gradient(circle at 50% 46%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%)"
-            }) }));
-          }
-          var sDoorPng = vm.doorArtPng(sItem.kind);
-          if (sDoorPng) {
-            sKids.push(h("div", {
+        nodes.push(slidingRow("system", sysY + 714, sysItems.length, this.sys, this.zone === "system",
+          this.rowStart(sysItems.length, this.sys), false, function (si, sFocused) {
+            var sItem = sysItems[si];
+            var sDoorPng = vm.doorArtPng(sItem.kind);
+            var art = sDoorPng ? h("div", {
               attrs: { "data-door-art": sItem.kind },
-              style: box(30, 24, 260, 144, {
+              style: box(12, 24, ROW_TILE - 24, ROW_TILE - 48, {
                 backgroundImage: "url(" + JSON.stringify(sDoorPng) + ")",
                 backgroundSize: "contain", backgroundPosition: "center",
                 backgroundRepeat: "no-repeat",
-                opacity: sFocused ? 1 : 0.80, transition: "opacity 160ms ease-out"
+                opacity: sFocused ? "1" : "0.80", transition: "opacity 160ms ease-out"
               })
-            }));
-          } else {
-            sKids.push(h("div", { style: box(0, 62, DOCK_SIZE, 66, {
-              fontSize: 56, lineHeight: 66, textAlign: "center",
+            }) : h("div", { style: box(0, 66, ROW_TILE, 84, {
+              fontSize: 72, lineHeight: 84, textAlign: "center",
               color: sItem.accent || (sFocused ? "#ffffff" : "#cbd5e1")
-            }) }, [sItem.glyph]));
-          }
-          sKids.push(h("div", { style: box(24, DOCK_HEIGHT - 70, DOCK_SIZE - 48, 32, {
-            fontSize: 22, lineHeight: 32, textAlign: "left",
-            fontWeight: sFocused ? "600" : "500",
-            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-            color: sFocused ? "#ffffff" : "#b4c1d8"
-          }) }, [sItem.label]));
-          if (sItem.sub) {
-            sKids.push(h("div", { style: box(24, DOCK_HEIGHT - 40, DOCK_SIZE - 48, 24, {
-              fontSize: 17, lineHeight: 24, textAlign: "left",
-              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-              color: sItem.kind === "launcher" && sFocused ? "#7dd3fc" : "#8c9bb5"
-            }) }, [sItem.sub]));
-          }
-          if (sItem.kind === "launcher") {
-            sKids.push(h("div", { style: box(28, DOCK_HEIGHT - 9, sFocused ? 44 : 22, 3, {
-              borderRadius: 2, backgroundColor: sFocused ? "#38bdf8" : "rgba(56,189,248,0.42)",
-              transition: "width 160ms ease-out, background-color 160ms ease-out"
-            }) }));
-          }
-          nodes.push(h("div", {
-            attrs: { role: "button", "aria-label": sItem.label, tabindex: sFocused ? "0" : "-1" },
-            style: cardStyle(sX, sysY + 714, sFocused),
-            on: { click: function (index) {
-              return function () { vm.zone = "system"; vm.sys = index; vm.activate(); };
-            }(si) }
-          }, sKids));
-        }
+            }) }, [sItem.glyph]);
+            return {
+              key: "system-" + sItem.kind,
+              attrs: { role: "button", "aria-label": sItem.label, tabindex: sFocused ? "0" : "-1" },
+              visual: glassTile(0, 0, sFocused, [art]),
+              label: sItem.label,
+              onClick: function () { vm.zone = "system"; vm.sys = si; vm.activate(); }
+            };
+          }));
 
         var panY = this.zone === "system" ? -2160 * scale :
           this.zone === "dock" ? -1080 * scale : 0;
@@ -3331,6 +3460,40 @@
               boxShadow: "0 32px 80px rgba(0,0,0,0.72)",
               overflow: "hidden"
             }) }, spPanel)
+          ]));
+        }
+
+        // ---- long-OK app menu: Move / Hide from Home --------------------------
+        if (this.appMenu) {
+          var menuRows = [label(48, 40, 36, this.appMenu.label, "#f8fafc", 600, {
+            width: 624, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
+          })];
+          ["Move", "Hide from Home"].forEach(function (choice, mi) {
+            var picked = vm.appMenuIndex === mi;
+            menuRows.push(h("div", {
+              attrs: { role: "button", "aria-label": choice, tabindex: picked ? "0" : "-1" },
+              style: box(32, 116 + mi * 92, 656, 76, {
+                borderRadius: 18, paddingLeft: 24, boxSizing: "border-box",
+                fontSize: 28, lineHeight: 76, fontWeight: picked ? "600" : "500",
+                color: picked ? "#ffffff" : "#b4c1d8",
+                backgroundColor: picked ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.04)",
+                border: "1px solid " + (picked ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.08)")
+              }),
+              on: { click: function () { vm.appMenuIndex = mi; vm.chooseAppMenu(); } }
+            }, [choice]));
+          });
+          layers.push(h("div", {
+            attrs: { role: "dialog", "aria-modal": "true", "aria-label": this.appMenu.label },
+            style: {
+              position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
+              backgroundColor: "rgba(3,5,9,0.62)"
+            }
+          }, [
+            h("div", { style: box(600, 380, 720, 328, {
+              borderRadius: 32, backgroundColor: "rgba(14,18,26,0.97)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              boxShadow: "0 32px 80px rgba(0,0,0,0.72)", overflow: "hidden"
+            }) }, menuRows)
           ]));
         }
 

@@ -102,7 +102,7 @@ test('starts once, filters apps and inputs, and cleans up', () => {
   assert.equal(v.toast, '');
   assert.equal(v.toastUntil, 0);
   assert.equal(f.root.AlvidaaNativeActive, v);
-  assert.equal(f.bodyListeners.size, 1);
+  assert.equal(f.bodyListeners.size, 2, 'key-down plus key-up for the long-OK menu');
   f.component.deactivated.call(v);
   assert.equal(f.calls.filter(c => c[0] === 'stop').length, 1);
   assert.equal(f.timers.size, 0);
@@ -426,14 +426,18 @@ test('icon policy: local files and the vendor host only', () => {
   v.stop();
 });
 
-test('the dock pages five sculptural cards at a time and the wallpaper is a build-time global', () => {
+test('the dock shows six inputs on a sliding track and the wallpaper is a build-time global', () => {
   const f = setup(), v = f.instance;
   v.start();
   v.sources = Array.from({ length: 8 }, (_, i) => ({ sourceId: i, name: 'In ' + i }));
   const draw = () => f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
   const flat = flatten(draw());
   const tiles = flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-dock-tile'] === 'true');
-  assert.equal(tiles.length, 5);
+  assert.equal(tiles.length, 8, 'every input is on the track');
+  assert.equal(tiles.filter(t => t.data.style.opacity === '1').length, 6, 'six on screen');
+  v.dock = 7;
+  const track = flatten(draw()).find(n => n.data && n.data.key === 'inputs-track');
+  assert.equal(track.data.style.transform, 'translateX(-592px)', 'slides two 296px steps');
   assert.ok(flat.some(n => n.data && n.data.style && n.data.style.backgroundImage &&
     n.data.style.backgroundImage.indexOf('linear-gradient(180deg, rgba(56,189,248') === 0));
   f.root.AlvidaaNativeWallpaper = 'data:image/png;base64,AAA';
@@ -2887,5 +2891,220 @@ test('settings: App groups enforces 32-group, 80-byte name, 128-member limits an
   assert.match(v.settingsRows()[staleIdx].sub, /unavailable app/);
   v.handleKey(k.ENTER);
   assert.equal(v.savedGroups()[0].apps.length, 127);
+  v.stop();
+});
+
+// ---- clean-home style apps row and long-OK menu ----------------------------
+
+function fireLastTimeout(f) {
+  const [id, fn] = [...f.timeouts].pop();
+  f.timeouts.delete(id);
+  fn();
+}
+
+test('apps row: six bare icons on one sliding track instead of 5-card pages', () => {
+  const f = setup(), v = f.instance;
+  v.start();
+  v._lastData.apps = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ appId: String(n), appName: 'App ' + n }));
+  v.readPrefs();
+  v.zone = 'apps';
+  v.app = 0;
+  const draw = () => flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  let flat = draw();
+  const tiles = () => flat.filter(n => n.data && typeof n.data.key === 'string' && /^app-/.test(n.data.key));
+  const track = () => flat.find(n => n.data && n.data.key === 'apps-track');
+  assert.equal(tiles().length, 9, 'every app is on the track, so the slide has neighbours');
+  assert.equal(tiles().filter(t => t.data.style.opacity === '1').length, 6, 'six on screen');
+  assert.equal(track().data.style.transform, 'translateX(0px)');
+  v.app = 8;
+  flat = draw();
+  assert.equal(v.appStart(), 3);
+  assert.equal(track().data.style.transform, 'translateX(-888px)', 'slides three 296px steps');
+  const visible = tiles().filter(t => t.data.style.opacity === '1');
+  assert.deepEqual([...visible].map(t => t.data.attrs['aria-label']), ['App 4', 'App 5', 'App 6', 'App 7', 'App 8', 'App 9']);
+  const last = visible[5];
+  assert.equal(112 + px(last.data.style.left) - 888 + px(last.data.style.width), 1808, 'last tile ends on the right margin');
+  const ring = flat.find(n => n.data && n.data.key === 'apps-ring');
+  assert.equal(ring.data.style.transform, 'translate(2368px, 0px)', 'one ring slides to the focused tile');
+  v.stop();
+});
+
+test('long OK: a tap launches on key-up; a hold opens Move, which reorders the row only', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'apps';
+  v.app = 0;
+  assert.equal(v.keyDown(k.ENTER), true);
+  assert.equal(f.calls.filter(c => c[0] === 'launch').length, 0, 'nothing launches on key-down');
+  assert.equal(v.keyUp(k.ENTER), true);
+  assert.deepEqual(f.calls.filter(c => c[0] === 'launch'), [['launch', '1']]);
+
+  v.app = 0;
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f); // still held when the timer fires
+  assert.deepEqual({ ...v.appMenu }, { zone: 'apps', id: '1', label: 'Netflix' });
+  assert.equal(v.keyUp(k.ENTER), false, 'releasing after the menu opens launches nothing');
+  assert.equal(f.calls.filter(c => c[0] === 'launch').length, 1);
+
+  v.handleKey(k.ENTER); // "Move" is the first choice
+  assert.equal(v.moving, true);
+  v.handleKey(k.RIGHT);
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['2', '1']);
+  assert.equal(v.app, 1, 'focus travels with the moved app');
+  v.handleKey(k.ENTER);
+  assert.equal(v.moving, false);
+  assert.equal(f.store.get('alvidaa_app_order'), JSON.stringify(['2', '1']));
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['2', '1']);
+  assert.deepEqual(v.apps.map(a => a.appId), ['1', '2'], 'the overlay keeps its own order');
+
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  v.keyUp(k.ENTER);
+  v.handleKey(k.ENTER);
+  v.handleKey(k.LEFT);
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['1', '2']);
+  v.handleKey(k.BACK);
+  assert.equal(v.moving, false);
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['2', '1'], 'Back cancels the move');
+  assert.equal(v.app, 1, 'focus returns to the app that was being moved');
+  v.stop();
+});
+
+test('long OK without key-up: repeated OK means held, a single OK still launches', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'apps';
+  v.app = 1;
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  assert.deepEqual(f.calls.filter(c => c[0] === 'launch'), [['launch', '2']], 'no key-up and no repeat is a tap');
+  assert.equal(v.appMenu, null);
+
+  v.app = 0;
+  v.keyDown(k.ENTER);
+  v.keyDown(k.ENTER); // remote auto-repeat
+  fireLastTimeout(f);
+  assert.ok(v.appMenu, 'repeats mean the button is held');
+  v.keyDown(k.ENTER); // the same hold, still repeating
+  assert.ok(v.appMenu, 'the repeat tail does not pick a menu entry');
+  assert.equal(v.moving, false);
+  v.keyDown(k.BACK);
+  assert.equal(v.appMenu, null);
+  v.stop();
+});
+
+test('long OK: Hide from Home writes the hidden list; Settings > Apps can reset a moved order', () => {
+  const f = setup({ storage: { alvidaa_app_order: JSON.stringify(['2', '1']) } }), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'apps';
+  v.app = 0;
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['2', '1'], 'a saved order is applied on start');
+  v.keyDown(k.ENTER);
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  v.handleKey(k.DOWN);
+  assert.equal(v.appMenuIndex, 1);
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_hidden_apps'), JSON.stringify(['2']));
+  assert.deepEqual([...v.appItems()].map(i => i.appId), ['1']);
+  assert.match(v.toast, /Plex hidden/);
+  assert.equal(f.calls.filter(c => c[0] === 'launch').length, 0, 'hiding never launches');
+
+  v.settings = true;
+  v.settingsPage = 'apps';
+  const rows = v.settingsRows();
+  const resetIdx = rows.findIndex(r => r.kind === 'reset-app-order');
+  assert.ok(resetIdx >= 0, 'the reset row appears while an order is saved');
+  v.settingsIndex = resetIdx;
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_app_order'), JSON.stringify([]));
+  assert.equal(v.settingsRows().some(r => r.kind === 'reset-app-order'), false);
+  v.stop();
+});
+
+test('long OK: an arrow key-up is enough to read a later non-repeating OK as a hold', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'apps';
+  v.app = 0;
+  v.keyDown(k.RIGHT);
+  v.keyUp(k.RIGHT);
+  v.keyDown(k.ENTER); // held, but this remote sends no auto-repeat
+  fireLastTimeout(f);
+  assert.ok(v.appMenu, 'the menu opens instead of launching');
+  assert.equal(f.calls.filter(c => c[0] === 'launch').length, 0);
+  v.stop();
+});
+
+test('long OK on an input: Move writes the input order, Hide writes the hidden inputs', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'dock';
+  v.dock = 0;
+  const ids = () => [...v.dockItems()].map(s => String(s.sourceId));
+  assert.deepEqual(ids(), ['0', 'HDMI2', 'HDMI3']);
+  v.keyDown(k.ENTER);
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  v.keyUp(k.ENTER); // release
+  assert.deepEqual({ ...v.appMenu }, { zone: 'dock', id: '0', label: 'TV' });
+  v.handleKey(k.ENTER); // Move
+  v.handleKey(k.RIGHT);
+  v.handleKey(k.RIGHT);
+  assert.deepEqual(ids(), ['HDMI2', 'HDMI3', '0']);
+  assert.equal(v.dock, 2, 'focus travels with the moved input');
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_input_order'), JSON.stringify(['HDMI2', 'HDMI3', '0']));
+  assert.deepEqual(ids(), ['HDMI2', 'HDMI3', '0']);
+  assert.equal(f.calls.filter(c => c[0] === 'source').length, 0, 'moving never switches source');
+
+  v.dock = 0;
+  v.keyDown(k.ENTER);
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  v.keyUp(k.ENTER); // release
+  v.handleKey(k.DOWN); // Hide from Home
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_hidden_inputs'), JSON.stringify(['HDMI2']));
+  assert.deepEqual(ids(), ['HDMI3', '0']);
+  assert.match(v.toast, /PlayStation 5 hidden/);
+  v.stop();
+});
+
+test('long OK: the last input cannot be hidden, and the Settings row has no menu', () => {
+  const f = setup({ storage: { alvidaa_hidden_inputs: JSON.stringify(['0', 'HDMI2']) } }), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'dock';
+  v.dock = 0;
+  assert.equal(v.dockItems().length, 1);
+  v.keyDown(k.ENTER);
+  v.keyDown(k.ENTER);
+  fireLastTimeout(f);
+  v.keyUp(k.ENTER); // release
+  v.handleKey(k.DOWN);
+  v.handleKey(k.ENTER);
+  assert.equal(v.dockItems().length, 1, 'the only input stays');
+  assert.equal(v.toast, 'keep at least one input');
+
+  v.zone = 'system';
+  v.sys = 1;
+  v.keyDown(k.ENTER);
+  assert.equal(v.appMenu, null);
+  assert.equal(v.settings, true, 'OK on the Launcher door opens Home settings straight away');
+  v.stop();
+});
+
+test('settings row: square door tiles on the same sliding row', () => {
+  const f = setup(), v = f.instance;
+  v.start();
+  v.zone = 'system';
+  v.sys = 1;
+  const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  const tiles = flat.filter(n => n.data && n.data.attrs && n.data.attrs.role === 'button' && /^system-/.test(n.data.key));
+  assert.deepEqual([...tiles].map(t => t.data.attrs['aria-label']), ['Settings', 'Launcher']);
+  assert.ok(tiles.every(t => t.data.style.width === '216px'));
+  const ring = flat.find(n => n.data && n.data.key === 'system-ring');
+  assert.equal(ring.data.style.transform, 'translate(296px, 0px)');
+  assert.equal(ring.data.style.visibility, 'visible');
   v.stop();
 });

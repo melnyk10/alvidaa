@@ -39,7 +39,7 @@ test('the fixture loads the component exactly like the tests do', () => {
   }
   assert.equal(v.sources.length, 6);
   assert.equal(f.root.AlvidaaNativeActive, v);
-  assert.equal(f.bodyListeners.size, 1, 'the component registered its own key listener');
+  assert.equal(f.bodyListeners.size, 2, 'the component registered its own key-down and key-up listeners');
   v.stop();
 });
 
@@ -94,7 +94,7 @@ test('device art paints as PNG backgroundImage with zero SVG elements (findings 
   const f = load();
   const flat = f.flat();
   const pngTiles = flat.filter(n => n.attributes && n.attributes['data-device-art'] === 'png');
-  assert.equal(pngTiles.length, 5, 'five sculptural dock cards carry PNG hardware assets');
+  assert.equal(pngTiles.length, 6, 'all six fixture inputs carry PNG hardware assets on the sliding dock');
   for (const tile of pngTiles) {
     assert.match(tile.style.backgroundImage, /^url\("data:image\/png;base64,/);
   }

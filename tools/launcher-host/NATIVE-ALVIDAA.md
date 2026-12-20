@@ -337,6 +337,7 @@ note that static custom names can go stale if the physical device changes.
 | `alvidaa_clock_12h` | boolean | `false` | When `true`, renders header and idle clocks in 12-hour format with `AM`/`PM`; default is 24-hour. |
 | `alvidaa_recent` | object | `{}` | Map of app id to last-launch epoch ms, pruned to the 40 newest; drives the overlay's recently-used ordering (issue #55). |
 | `alvidaa_recent_order` | boolean | `true` | When off, the apps overlay keeps vendor order and launches are not recorded. |
+| `alvidaa_app_order` | array of strings | `[]` | App IDs in the order set with long-OK → Move. Listed apps lead the apps row in this order; the rest follow in recent/vendor order. The overlay ignores it. Settings → Apps → `Reset app order` writes `[]`. |
 | `alvidaa_favorites` | array of strings | `[]` | Pinned favorite app IDs in view 2 (max 5), launched directly. Stale IDs dropped silently. |
 | `alvidaa_groups` | array of `{name, apps}` | `[]` | Named groups for the apps overlay (issue #57); array order is the display order, apps inside a group follow the config array, everything unclaimed lands in the automatic "Other apps" group. Unset = flat grid. No settings editor — the key and the rendering are the deliverable. |
 
