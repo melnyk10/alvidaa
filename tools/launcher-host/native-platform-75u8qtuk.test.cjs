@@ -153,6 +153,28 @@ function mockSdk(overrides) {
   p.stop();
 }
 
+// removeApp: only apps the TV marks removable, through app-service removeApp.
+{
+  const m = mockSdk({ apps: [
+    { appId: 7, appName: 'Twitch', url: 'https://twitch.example/', remove: true },
+    { appId: 8, appName: 'Store', url: '', remove: false }
+  ] });
+  const p = create(m.sdk, () => {});
+  p.start();
+  assert.equal(p.canRemoveApp(7), true);
+  assert.equal(p.canRemoveApp('8'), false);
+  assert.equal(p.canRemoveApp(99), false);
+  p.removeApp('7');
+  const call = m.calls.invoke.find(c => c[1] === 'removeApp');
+  assert.ok(call, 'removeApp went to app-service');
+  assert.equal(call[0], 'app-service');
+  assert.deepEqual({ ...call[2] }, { appId: '7', url: 'https://twitch.example/', from: 'launcher' });
+  assert.throws(() => p.removeApp(8), /не можна видалити/);
+  assert.throws(() => p.removeApp(99), /немає в списку/);
+  assert.equal(m.calls.invoke.filter(c => c[1] === 'removeApp').length, 1);
+  p.stop();
+}
+
 // playBackdrop: DMP switch, then media-player-service create/prepare/start.
 (async () => {
   const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -232,5 +254,5 @@ function mockSdk(overrides) {
     assert.equal(log.prepared.length, 0);
   }
 
-  console.log('native-platform-75u8qtuk.test.cjs: 6 groups OK');
+  console.log('native-platform-75u8qtuk.test.cjs: 7 groups OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

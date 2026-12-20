@@ -3236,3 +3236,58 @@ test('a file:// video plays on the firmware player, stays opaque until it plays,
   assert.equal(flatten(draw(http.f, http.v)).filter(n => n.tag === 'video').length, 1);
   http.v.stop();
 });
+
+test('long OK: an app the TV marks removable gets Delete, which asks first with Cancel preselected', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  const removed = [];
+  const base = f.root.AlvidaaNativePlatform;
+  f.root.AlvidaaNativePlatform = (sdk, cb) => Object.assign(base(sdk, cb), {
+    canRemoveApp: id => String(id) === '1',
+    removeApp: id => { removed.push(String(id)); }
+  });
+  v.start();
+  const draw = () => flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  const choices = () => draw().filter(n => n.data && n.data.attrs && n.data.attrs['data-menu-choice'])
+    .map(n => n.data.attrs['data-menu-choice']);
+  const hold = () => { v.keyDown(k.ENTER); fireLastTimeout(f); v.keyUp(k.ENTER); };
+
+  v.zone = 'apps';
+  v.app = 0;
+  v.keyDown(k.ENTER);
+  v.keyUp(k.ENTER); // one tap first: holds count once the TV has sent a key-up
+  hold();
+  assert.deepEqual(choices(), ['move', 'hide', 'remove']);
+  v.handleKey(k.DOWN);
+  v.handleKey(k.DOWN);
+  v.handleKey(k.DOWN);
+  assert.equal(v.appMenuIndex, 2, 'stops on the last row');
+  v.handleKey(k.ENTER);
+  assert.equal(v.appMenu.confirm, true);
+  assert.deepEqual(choices(), ['remove-yes', 'cancel']);
+  assert.equal(v.appMenuIndex, 1, 'Cancel is preselected');
+  assert.ok(draw().some(n => n.children && n.children.includes('Видалити Netflix?')));
+  v.handleKey(k.ENTER);
+  assert.equal(v.appMenu, null);
+  assert.deepEqual(removed, [], 'cancel removes nothing');
+
+  hold();
+  v.handleKey(k.DOWN);
+  v.handleKey(k.DOWN);
+  v.handleKey(k.ENTER);
+  v.handleKey(k.UP);
+  v.handleKey(k.ENTER);
+  assert.deepEqual(removed, ['1']);
+  assert.equal(v.appMenu, null);
+  assert.equal(v.toast, 'Видаляємо Netflix');
+
+  v.app = 1;
+  hold();
+  assert.deepEqual(choices(), ['move', 'hide'], 'not removable: no Delete');
+  v.handleKey(k.BACK);
+  v.zone = 'dock';
+  v.dock = 0;
+  hold();
+  assert.deepEqual(choices(), ['move', 'hide'], 'inputs never get Delete');
+  v.handleKey(k.BACK);
+  v.stop();
+});

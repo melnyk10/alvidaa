@@ -124,6 +124,26 @@
           rateInfo: ""
         });
       },
+      // Uninstall, as the stock launcher's edit mode does (launcher 44.js /
+      // 736.js on 65U85LEVS V0000.09.61B.Q0704): app-service removeApp with
+      // the app id and url. Only apps the TV marks `remove` can go; the
+      // caller asks the owner to confirm first.
+      canRemoveApp: function (appId) {
+        var item = apps.filter(function (app) {
+          return app && String(app.appId) === String(appId);
+        })[0];
+        var flag = item && item.remove;
+        return flag === true || flag === 1 || flag === "1" || flag === "true";
+      },
+      removeApp: function (appId) {
+        var item = apps.filter(function (app) {
+          return app && String(app.appId) === String(appId);
+        })[0];
+        if (!item) throw new Error("\u0426\u044c\u043e\u0433\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
+        if (!this.canRemoveApp(appId)) throw new Error("\u0426\u0435\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u0434\u0430\u043b\u0438\u0442\u0438");
+        return sdk.me.req("app-service").invoke("removeApp",
+          { appId: String(item.appId), url: String(item.url || ""), from: "launcher" });
+      },
       changeSource: function (sourceId) {
         var validId = (typeof sourceId === "string" && sourceId.trim() !== "") ||
           (typeof sourceId === "number" && isFinite(sourceId));

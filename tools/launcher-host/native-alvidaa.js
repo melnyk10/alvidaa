@@ -852,12 +852,52 @@
             this.activate();
           }
         },
+        // The long-OK menu's rows. An app the TV marks removable also gets
+        // Delete, which asks to confirm first with Cancel preselected.
+        appMenuChoices: function () {
+          var menu = this.appMenu;
+          if (!menu) return [];
+          if (menu.confirm) {
+            return [
+              { id: "remove-yes", label: "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438", speak: "Uninstall" },
+              { id: "cancel", label: "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438", speak: "Cancel" }
+            ];
+          }
+          var out = [
+            { id: "move", label: "\u041f\u0435\u0440\u0435\u043c\u0456\u0441\u0442\u0438\u0442\u0438", speak: "Move" },
+            { id: "hide", label: "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", speak: "Hide from Home" }
+          ];
+          var platform = this._platform;
+          if (menu.zone === "apps" && platform && typeof platform.canRemoveApp === "function" &&
+              typeof platform.removeApp === "function" && platform.canRemoveApp(menu.id)) {
+            out.push({ id: "remove", label: "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438", speak: "Uninstall" });
+          }
+          return out;
+        },
         chooseAppMenu: function () {
           var menu = this.appMenu;
-          this.appMenu = null;
           if (!menu) return;
+          var choice = this.appMenuChoices()[this.appMenuIndex];
+          if (!choice) return;
+          if (choice.id === "remove") {
+            this.appMenu = { zone: menu.zone, id: menu.id, label: menu.label, confirm: true };
+            this.appMenuIndex = 1;
+            this.announce();
+            return;
+          }
+          this.appMenu = null;
+          if (choice.id === "cancel") return;
+          if (choice.id === "remove-yes") {
+            try {
+              this._platform.removeApp(menu.id);
+              this.showToast("\u0412\u0438\u0434\u0430\u043b\u044f\u0454\u043c\u043e " + menu.label, 4000);
+            } catch (error) {
+              this.showToast(error && error.message ? error.message : String(error));
+            }
+            return;
+          }
           var vm = this;
-          if (this.appMenuIndex === 0) {
+          if (choice.id === "move") {
             this.moveOrder = this.rowItems(menu.zone).map(function (item) {
               return vm.rowItemId(menu.zone, item);
             });
@@ -2127,7 +2167,8 @@
               label = row && (row.speak || row.label);
             }
           } else if (this.appMenu) {
-            label = ["Move", "Hide from Home"][this.appMenuIndex];
+            var menuChoice = this.appMenuChoices()[this.appMenuIndex];
+            label = menuChoice && menuChoice.speak;
           } else if (this.overlay) {
             var app = this.overlayList()[this.overlayIndex];
             label = app && app.appName;
@@ -2157,8 +2198,14 @@
           if (this.appMenu) {
             if (code === keys.BACK || code === keys.RETURN) { this.appMenu = null; return true; }
             if (code === keys.ENTER) { this.chooseAppMenu(); return true; }
-            if (code === keys.UP || code === keys.LEFT) { this.appMenuIndex = 0; return true; }
-            if (code === keys.DOWN || code === keys.RIGHT) { this.appMenuIndex = 1; return true; }
+            if (code === keys.UP || code === keys.LEFT) {
+              this.appMenuIndex = Math.max(0, this.appMenuIndex - 1);
+              return true;
+            }
+            if (code === keys.DOWN || code === keys.RIGHT) {
+              this.appMenuIndex = Math.min(this.appMenuChoices().length - 1, this.appMenuIndex + 1);
+              return true;
+            }
             return false;
           }
           if (this.moving) {
@@ -3579,15 +3626,20 @@
           ]));
         }
 
-        // ---- long-OK app menu: Move / Hide from Home --------------------------
+        // ---- long-OK app menu: Move / Hide from Home / Delete ----------------
         if (this.appMenu) {
-          var menuRows = [label(48, 40, 36, this.appMenu.label, "#f8fafc", 600, {
+          var menuTitle = this.appMenu.confirm ? "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 " + this.appMenu.label + "?" : this.appMenu.label;
+          var menuRows = [label(48, 40, 36, menuTitle, "#f8fafc", 600, {
             width: 624, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
           })];
-          ["\u041f\u0435\u0440\u0435\u043c\u0456\u0441\u0442\u0438\u0442\u0438", "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430"].forEach(function (choice, mi) {
+          var menuChoices = this.appMenuChoices();
+          var menuH = 144 + menuChoices.length * 92;
+          menuChoices.forEach(function (item, mi) {
+            var choice = item.label;
             var picked = vm.appMenuIndex === mi;
             menuRows.push(h("div", {
-              attrs: { role: "button", "aria-label": choice, tabindex: picked ? "0" : "-1" },
+              attrs: { role: "button", "aria-label": choice, tabindex: picked ? "0" : "-1",
+                "data-menu-choice": item.id },
               style: box(32, 116 + mi * 92, 656, 76, {
                 borderRadius: 18, paddingLeft: 24, boxSizing: "border-box",
                 fontSize: 28, lineHeight: 76, fontWeight: picked ? "600" : "500",
@@ -3605,7 +3657,7 @@
               backgroundColor: "rgba(3,5,9,0.62)"
             }
           }, [
-            h("div", { style: box(600, 380, 720, 328, {
+            h("div", { style: box(600, 544 - menuH / 2, 720, menuH, {
               borderRadius: 32, backgroundColor: "rgba(14,18,26,0.97)",
               border: "1px solid rgba(255,255,255,0.12)",
               boxShadow: "0 32px 80px rgba(0,0,0,0.72)", overflow: "hidden"
