@@ -22,12 +22,11 @@
  */
 (function (root) {
   "use strict";
-  // Apps, inputs and settings rows slide clean-home style instead of paging.
-  // Inputs and settings: six 216px tiles fill the 1696px between the 112px
-  // margins (6*216 + 5*80). Apps: eight 170px icons (8*170 + 7*48 = 1696).
-  var ROW_TILE = 216, ROW_GAP = 80, ROW_PITCH = ROW_TILE + ROW_GAP, ROW_VISIBLE = 6;
-  var WIDE_ROW = { tile: ROW_TILE, gap: ROW_GAP, visible: ROW_VISIBLE, radius: 46 };
-  var APP_ROW = { tile: 170, gap: 48, visible: 8, radius: 36 };
+  // Apps, inputs and settings rows slide clean-home style instead of paging:
+  // eight 170px tiles fill the 1696px between the 112px margins
+  // (8*170 + 7*48 = 1696).
+  var ROW_TILE = 170, ROW_GAP = 48, ROW_PITCH = ROW_TILE + ROW_GAP, ROW_VISIBLE = 8;
+  var ROW = { tile: ROW_TILE, gap: ROW_GAP, visible: ROW_VISIBLE, radius: 36 };
   // Holding OK this long on an app or input opens the Move / Hide menu.
   var HOLD_MS = 650;
   // The overlay sits on an 8px grid (1792-wide panel, 7 columns, 56px padding
@@ -751,15 +750,12 @@
           ];
         },
         // The first tile on screen; focus rides the third slot.
-        rowStart: function (count, index, visible) {
-          var shown = visible || ROW_VISIBLE;
-          if (count <= shown) return 0;
-          return Math.max(0, Math.min(index - 2, count - shown));
+        rowStart: function (count, index) {
+          if (count <= ROW_VISIBLE) return 0;
+          return Math.max(0, Math.min(index - 2, count - ROW_VISIBLE));
         },
         dockStart: function () { return this.rowStart(this.dockItems().length, this.dock); },
-        appStart: function () {
-          return this.rowStart(this.appItems().length, this.app, APP_ROW.visible);
-        },
+        appStart: function () { return this.rowStart(this.appItems().length, this.app); },
         // Items whose id is in `order` come first, in that order; the rest keep
         // their current order. Used for the apps row (alvidaa_app_order, which
         // the overlay ignores) and for the live order while a row is moving.
@@ -2583,7 +2579,7 @@
         // A square glass tile for rows whose art is not a full icon (inputs,
         // settings doors). The row's wrapper does the focus scale.
         function glassTile(x, y, focused, children, attrs) {
-          var glass = glassSurface(focused, 46);
+          var glass = glassSurface(focused, ROW.radius);
           glass.overflow = "hidden";
           glass.transform = "none";
           return h("div", { attrs: attrs, style: box(x, y, ROW_TILE, ROW_TILE, glass) }, children);
@@ -2592,9 +2588,9 @@
         // translateX, a name under each tile, tiles outside the visible
         // window dimmed, and one focus ring that slides along the track.
         // `y` is the top of the tiles. tile(i, focused) returns
-        // { key, attrs, visual, label, onClick }. geo defaults to WIDE_ROW.
-        function slidingRow(name, y, count, focusIdx, focusOn, startIdx, lifted, tile, geo) {
-          var g = geo || WIDE_ROW;
+        // { key, attrs, visual, label, onClick }.
+        function slidingRow(name, y, count, focusIdx, focusOn, startIdx, lifted, tile) {
+          var g = ROW;
           var T = g.tile, G = g.gap, P = g.tile + g.gap;
           var track = [];
           for (var ti = 0; ti < count; ti++) {
@@ -2887,7 +2883,7 @@
           if (pngUri) {
             return [h("div", {
               attrs: dim ? null : { "data-device-art": "png" },
-              style: box(16, 40, ROW_TILE - 32, 136, {
+              style: box(14, 34, ROW_TILE - 28, 112, {
                 backgroundImage: "url(" + JSON.stringify(pngUri) + ")",
                 backgroundSize: "contain", backgroundPosition: "center",
                 backgroundRepeat: "no-repeat",
@@ -2897,13 +2893,13 @@
             })];
           }
           if (shapeName) {
-            return [h("div", { style: box((ROW_TILE - 72) / 2, 72, 72, 72, {
+            return [h("div", { style: box((ROW_TILE - 72) / 2, 56, 72, 72, {
               opacity: dim ? "0.65" : (focused ? "1" : "0.82")
             }) }, deviceShapes(shapeName, focused, 72))];
           }
           if (glyph) {
-            return [h("div", { style: box(0, 70, ROW_TILE, 76, {
-              fontSize: 64, lineHeight: 76, textAlign: "center",
+            return [h("div", { style: box(0, 54, ROW_TILE, 76, {
+              fontSize: 56, lineHeight: 76, textAlign: "center",
               color: focused ? "#ffffff" : "#cbd5e1"
             }) }, [glyph])];
           }
@@ -2911,11 +2907,11 @@
             (focused ? "rgba(255,255,255,0.9)" : "rgba(148,163,184,0.6)");
           var mid = ROW_TILE / 2;
           return [
-            h("div", { style: box(mid - 28, 84, 56, 34, {
+            h("div", { style: box(mid - 28, 66, 56, 34, {
               border: Math.max(1, Math.round(3 * scale)) + "px solid " + ink, borderRadius: 6
             }) }),
-            h("div", { style: box(mid - 2, 118, 4, 8, { backgroundColor: ink }) }),
-            h("div", { style: box(mid - 12, 126, 24, 3, { backgroundColor: ink }) })
+            h("div", { style: box(mid - 2, 100, 4, 8, { backgroundColor: ink }) }),
+            h("div", { style: box(mid - 12, 108, 24, 3, { backgroundColor: ink }) })
           ];
         }
 
@@ -2949,11 +2945,11 @@
             var tile = [];
             // Ultra-minimal top-left status dot (quiet emerald glow when live, sky BOOT when pinned).
             if (liveInput) {
-              tile.push(h("div", { style: box(20, 21, 8, 8, {
+              tile.push(h("div", { style: box(16, 17, 8, 8, {
                 borderRadius: 4, backgroundColor: "#10b981",
                 boxShadow: "0 0 10px rgba(16,185,129,0.8)"
               }) }));
-              tile.push(h("div", { style: box(34, 15, 58, 20, {
+              tile.push(h("div", { style: box(30, 11, 58, 20, {
                 fontSize: 15, lineHeight: 20, fontWeight: "700",
                 letterSpacing: s(1.4),
                 color: focused ? "#6ee7b7" : "#34d399"
@@ -2961,7 +2957,7 @@
               if (isBoot) {
                 tile.push(h("div", {
                   attrs: { "data-boot-badge": "true" },
-                  style: box(96, 13, 66, 24, {
+                  style: box(92, 9, 66, 24, {
                     borderRadius: 10,
                     backgroundColor: "rgba(56,189,248,0.16)",
                     border: "1px solid rgba(56,189,248,0.38)",
@@ -2972,20 +2968,20 @@
                 }, ["BOOT"]));
               }
             } else if (isBoot) {
-              tile.push(h("div", { style: box(20, 21, 8, 8, {
+              tile.push(h("div", { style: box(16, 17, 8, 8, {
                 borderRadius: 4, backgroundColor: "#38bdf8",
                 boxShadow: "0 0 10px rgba(56,189,248,0.7)"
               }) }));
               tile.push(h("div", {
                 attrs: { "data-boot-badge": "true" },
-                style: box(34, 15, 66, 20, {
+                style: box(30, 11, 66, 20, {
                   fontSize: 15, lineHeight: 20, fontWeight: "700",
                   letterSpacing: s(1.4),
                   color: focused ? "#bae6fd" : "#7dd3fc"
                 })
               }, ["BOOT"]));
             } else {
-              tile.push(h("div", { style: box(20, 22, 6, 6, {
+              tile.push(h("div", { style: box(16, 18, 6, 6, {
                 borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
               }) }));
             }
@@ -3091,17 +3087,17 @@
                 tabindex: vm.zone === "apps" && vm.app === ai ? "0" : "-1" },
               visual: item.icon ? h("div", {
                 attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
-                style: box(0, 0, APP_ROW.tile, APP_ROW.tile, {
-                  borderRadius: APP_ROW.radius,
+                style: box(0, 0, ROW_TILE, ROW_TILE, {
+                  borderRadius: ROW.radius,
                   backgroundImage: "url(" + JSON.stringify(item.icon) + ")",
                   backgroundSize: "contain", backgroundPosition: "center",
                   backgroundRepeat: "no-repeat"
                 })
-              }) : brandBadge(item.label, 0, 0, APP_ROW.tile, APP_ROW.radius),
+              }) : brandBadge(item.label, 0, 0, ROW_TILE, ROW.radius),
               label: item.label,
               onClick: function () { vm.zone = "apps"; vm.app = ai; vm.activate(); }
             };
-          }, APP_ROW));
+          }));
 
         // ---- system row (Settings & Launcher): the third / bottom band ------
         // [custom] split off the apps row; reached by stepping Down past inputs.
@@ -3142,8 +3138,8 @@
                 backgroundRepeat: "no-repeat",
                 opacity: sFocused ? "1" : "0.80", transition: "opacity 160ms ease-out"
               })
-            }) : h("div", { style: box(0, 66, ROW_TILE, 84, {
-              fontSize: 72, lineHeight: 84, textAlign: "center",
+            }) : h("div", { style: box(0, 46, ROW_TILE, 78, {
+              fontSize: 60, lineHeight: 78, textAlign: "center",
               color: sItem.accent || (sFocused ? "#ffffff" : "#cbd5e1")
             }) }, [sItem.glyph]);
             return {

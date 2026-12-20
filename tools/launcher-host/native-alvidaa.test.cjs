@@ -426,18 +426,18 @@ test('icon policy: local files and the vendor host only', () => {
   v.stop();
 });
 
-test('the dock shows six inputs on a sliding track and the wallpaper is a build-time global', () => {
+test('the dock shows eight inputs on a sliding track and the wallpaper is a build-time global', () => {
   const f = setup(), v = f.instance;
   v.start();
-  v.sources = Array.from({ length: 8 }, (_, i) => ({ sourceId: i, name: 'In ' + i }));
+  v.sources = Array.from({ length: 10 }, (_, i) => ({ sourceId: i, name: 'In ' + i }));
   const draw = () => f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
   const flat = flatten(draw());
   const tiles = flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-dock-tile'] === 'true');
-  assert.equal(tiles.length, 8, 'every input is on the track');
-  assert.equal(tiles.filter(t => t.data.style.opacity === '1').length, 6, 'six on screen');
-  v.dock = 7;
+  assert.equal(tiles.length, 10, 'every input is on the track');
+  assert.equal(tiles.filter(t => t.data.style.opacity === '1').length, 8, 'eight on screen');
+  v.dock = 9;
   const track = flatten(draw()).find(n => n.data && n.data.key === 'inputs-track');
-  assert.equal(track.data.style.transform, 'translateX(-592px)', 'slides two 296px steps');
+  assert.equal(track.data.style.transform, 'translateX(-436px)', 'slides two 218px steps');
   assert.ok(flat.some(n => n.data && n.data.style && n.data.style.backgroundImage &&
     n.data.style.backgroundImage.indexOf('linear-gradient(180deg, rgba(56,189,248') === 0));
   f.root.AlvidaaNativeWallpaper = 'data:image/png;base64,AAA';
@@ -3146,9 +3146,9 @@ test('settings row: square door tiles on the same sliding row', () => {
   const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
   const tiles = flat.filter(n => n.data && n.data.attrs && n.data.attrs.role === 'button' && /^system-/.test(n.data.key));
   assert.deepEqual([...tiles].map(t => t.data.attrs['aria-label']), ['Налаштування', 'Головний екран']);
-  assert.ok(tiles.every(t => t.data.style.width === '216px'));
+  assert.ok(tiles.every(t => t.data.style.width === '170px'));
   const ring = flat.find(n => n.data && n.data.key === 'system-ring');
-  assert.equal(ring.data.style.transform, 'translate(296px, 0px)');
+  assert.equal(ring.data.style.transform, 'translate(218px, 0px)');
   assert.equal(ring.data.style.visibility, 'visible');
   v.stop();
 });
