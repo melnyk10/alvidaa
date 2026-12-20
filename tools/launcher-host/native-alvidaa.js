@@ -334,7 +334,9 @@
       },
       methods: {
         readPrefs: function () {
-          var savedWall = readPref("alvidaa_wallpaper", "fjord");
+          // With a video baked in, the video is the backdrop until one is picked.
+          var defaultWall = this.videoSource() ? "video" : "fjord";
+          var savedWall = readPref("alvidaa_wallpaper", defaultWall);
           var savedBoot = readPref("alvidaa_boot_input", "");
           var bootInput = (savedBoot === false || savedBoot === null || savedBoot === undefined) ?
             "" : String(savedBoot).trim();
@@ -352,7 +354,7 @@
             recent: readPref("alvidaa_recent", {}),
             idleMinutes: Number(readPref("alvidaa_idle_minutes", 0)) || 0,
             clock12h: isTruthy(readPref("alvidaa_clock_12h", false)),
-            wallpaper: typeof savedWall === "string" && savedWall.trim() ? savedWall.trim() : "fjord",
+            wallpaper: typeof savedWall === "string" && savedWall.trim() ? savedWall.trim() : defaultWall,
             groups: readPref("alvidaa_groups", [])
           };
           if (this._lastData && this._lastData.apps) {
@@ -1263,13 +1265,13 @@
         },
         wallpaperChoices: function () {
           var pack = root.AlvidaaNativeWallpapers;
-          if (pack && Array.isArray(pack.order) && pack.order.length) {
-            return pack.order.concat(["minimal"]);
-          }
-          return ["fjord", "minimal"];
+          var stills = pack && Array.isArray(pack.order) && pack.order.length ?
+            pack.order.concat(["minimal"]) : ["fjord", "minimal"];
+          return this.videoSource() ? ["video"].concat(stills) : stills;
         },
         wallpaperLabel: function (id) {
           var key = id || (this.prefs && this.prefs.wallpaper) || "fjord";
+          if (key === "video" && this.videoSource()) return "\u0421\u043d\u0456\u0436\u043d\u0438\u0439 \u043b\u0456\u0441";
           if (key === "minimal") return "\u0422\u0435\u043c\u043d\u0438\u0439 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u0456\u0437\u043c";
           var pack = root.AlvidaaNativeWallpapers;
           if (pack && pack.labels && pack.labels[key]) return pack.labels[key];
@@ -1287,11 +1289,16 @@
           return root.AlvidaaNativeWallpaper || "";
         },
         // [custom] Optional looping video wallpaper. When the build (or preview)
-        // sets AlvidaaNativeVideoWallpaper to a URL, render() paints it as a
-        // muted <video> behind the UI; the still wallpaper stays as its poster.
-        videoWallpaper: function () {
+        // sets AlvidaaNativeVideoWallpaper to a URL, it becomes the "video"
+        // backdrop choice. videoSource() is that URL; videoWallpaper() is what
+        // render() plays: the URL only while "video" is the chosen backdrop.
+        // The default still wallpaper stays as its poster.
+        videoSource: function () {
           var src = root.AlvidaaNativeVideoWallpaper;
           return typeof src === "string" && src ? src : "";
+        },
+        videoWallpaper: function () {
+          return this.prefs && this.prefs.wallpaper === "video" ? this.videoSource() : "";
         },
         // [custom] Honour Reduce Motion (ACCESS-04): the build may set a flag,
         // else fall back to the OS media query. When on, render() drops the
@@ -1633,7 +1640,8 @@
           });
           rows.push({
             kind: "wallpaper", label: "\u0424\u043e\u043d",
-            sub: "\u043a\u0430\u0440\u0442\u0438\u043d\u0430 \u0437 \u0433\u0430\u043b\u0435\u0440\u0435\u0457 \u0430\u0431\u043e \u043f\u0440\u043e\u0441\u0442\u043e \u0442\u0435\u043c\u043d\u0438\u0439 \u0444\u043e\u043d",
+            sub: this.videoSource() ? "\u0432\u0456\u0434\u0435\u043e, \u043a\u0430\u0440\u0442\u0438\u043d\u0430 \u0437 \u0433\u0430\u043b\u0435\u0440\u0435\u0457 \u0430\u0431\u043e \u0442\u0435\u043c\u043d\u0438\u0439 \u0444\u043e\u043d" :
+              "\u043a\u0430\u0440\u0442\u0438\u043d\u0430 \u0437 \u0433\u0430\u043b\u0435\u0440\u0435\u0457 \u0430\u0431\u043e \u043f\u0440\u043e\u0441\u0442\u043e \u0442\u0435\u043c\u043d\u0438\u0439 \u0444\u043e\u043d",
             value: this.wallpaperLabel(),
             speak: "Backdrop, " + this.wallpaperLabel()
           });

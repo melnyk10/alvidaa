@@ -2341,6 +2341,43 @@ test('backdrop switcher: cycles bundled gallery wallpapers and minimal dark in H
   v.stop();
 });
 
+test('backdrop switcher: a baked video is the first choice and the default, and plays only while chosen', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  f.root.AlvidaaNativeWallpapers = {
+    default: 'fjord',
+    order: ['fjord', 'waves'],
+    labels: { fjord: 'Північний фіорд', waves: 'Обсидіанові хвилі' },
+    items: { fjord: 'data:image/jpeg;base64,FJORD', waves: 'data:image/jpeg;base64,WAVES' }
+  };
+  f.root.AlvidaaNativeVideoWallpaper = 'http://192.168.0.193:8765/wallpaper.mp4';
+  const draw = () => f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
+  const videos = () => flatten(draw()).filter(n => n.tag === 'video');
+  v.start();
+  assert.deepEqual([...v.wallpaperChoices()], ['video', 'fjord', 'waves', 'minimal']);
+  assert.equal(v.prefs.wallpaper, 'video', 'no saved choice: the video is the backdrop');
+  assert.equal(videos().length, 1);
+  assert.equal(videos()[0].data.attrs.poster, 'data:image/jpeg;base64,FJORD', 'the default still is the poster');
+  v.openLauncherSettings();
+  const idx = v.settingsRows().findIndex(r => r.kind === 'wallpaper');
+  assert.equal(v.settingsRows()[idx].value, 'Сніжний ліс');
+  v.settingsIndex = idx;
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_wallpaper'), '"fjord"');
+  assert.equal(v.videoWallpaper(), '');
+  assert.equal(videos().length, 0, 'a still backdrop stops the video');
+  v.handleKey(k.LEFT);
+  assert.equal(f.store.get('alvidaa_wallpaper'), '"video"');
+  assert.equal(videos().length, 1, 'choosing the video again brings it back');
+  v.stop();
+
+  const g = setup(), w = g.instance;
+  g.root.AlvidaaNativeVideoWallpaper = '';
+  w.start();
+  assert.deepEqual([...w.wallpaperChoices()], ['fjord', 'minimal'], 'no video baked: no video choice');
+  assert.equal(w.prefs.wallpaper, 'fjord');
+  w.stop();
+});
+
 test('inputs: hidden inputs filter dock, smart focus, and auto-switch while staying in allInputs', () => {
   const f = setup({
     storage: {
