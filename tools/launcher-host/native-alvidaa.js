@@ -88,6 +88,16 @@
     [/settings/i, "#64748b"]
   ];
 
+  // Cobalt can ignore the `autoplay` attribute on <video> — the browser
+  // preview only plays because it calls play() explicitly. Nudge playback
+  // once the element is inserted, and retry when data is ready.
+  function autoplayVideo(el) {
+    if (!el) return;
+    el.muted = true;
+    el.playsInline = true;
+    try { var p = el.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
+  }
+
   function create(sdk) {
     var keys = (sdk && sdk.key && sdk.key.KEYMAP) || {};
     var numKeys = {};
@@ -2306,6 +2316,9 @@
                 "data-wallpaper-video": "true", "aria-hidden": "true"
               },
               domProps: { muted: true, playsInline: true },
+              hook: { insert: function (vnode) { autoplayVideo(vnode.elm); } },
+              on: { loadeddata: function (e) { autoplayVideo(e.currentTarget); },
+                canplay: function (e) { autoplayVideo(e.currentTarget); } },
               style: {
                 position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
                 objectFit: "cover", pointerEvents: "none"
@@ -3059,6 +3072,9 @@
               "data-wallpaper-video": "true", "aria-hidden": "true"
             },
             domProps: { muted: true, playsInline: true },
+            hook: { insert: function (vnode) { autoplayVideo(vnode.elm); } },
+            on: { loadeddata: function (e) { autoplayVideo(e.currentTarget); },
+              canplay: function (e) { autoplayVideo(e.currentTarget); } },
             style: {
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               objectFit: "cover", pointerEvents: "none"
