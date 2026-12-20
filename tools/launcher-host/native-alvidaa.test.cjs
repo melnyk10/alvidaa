@@ -352,15 +352,15 @@ test('render keeps the dock design, scales it and never loads the open web', () 
   const tree = draw();
   const flat = flatten(tree);
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('ВХОДИ ТА ДЖЕРЕЛА'));
-  assert.ok(texts.includes('ЗАСТОСУНКИ'));
+  assert.ok(texts.includes('INPUTS & SOURCES'));
+  assert.ok(texts.includes('APPS'));
   assert.ok(texts.includes('Apps'));
   assert.ok(texts.includes('Налаштування'));
   assert.ok(texts.includes('TV'));
   assert.ok(texts.includes('connected'));
   assert.equal(flat.filter(n => ['canvas', 'iframe', 'img', 'script'].includes(n.tag)).length, 0);
   const scale = 1280 / 1920;
-  const title = flat.find(n => (n.children || []).includes('ВХОДИ ТА ДЖЕРЕЛА'));
+  const title = flat.find(n => (n.children || []).includes('INPUTS & SOURCES'));
   assert.equal(title.data.style.fontSize, 16 * scale + 'px');
   // Lengths scale with the viewport; font weights must not.
   assert.equal(title.data.style.lineHeight, 20 * scale + 'px');
@@ -1108,7 +1108,7 @@ test('settings: the Launcher door opens the layer, Back returns to view 2, glass
   assert.ok(flat.find(n => n.data && n.data.style &&
     n.data.style.backgroundColor === 'rgba(3,5,9,0.86)'), 'modal dark glass renders');
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'));
+  assert.ok(texts.includes('Налаштування головного екрана'));
   assert.ok(texts.includes('Автоперемикання під час увімкнення'));
   assert.ok(texts.includes('Inputs'));
   assert.ok(texts.includes('налаштування головного екрана'), 'the door itself is on the row behind the glass');
@@ -1311,7 +1311,7 @@ test('settings: the surface renders and navigates with storage absent and writes
   assert.equal(v.settings, true);
   const texts = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })))
     .flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('НАЛАШТУВАННЯ ГОЛОВНОГО ЕКРАНА'));
+  assert.ok(texts.includes('Налаштування головного екрана'));
   v.handleKey(k.ENTER); // toggle auto-switch: silent no-op, no throw
   assert.equal(v.prefs.autoSwitch, false);
   v.handleKey(k.DOWN);
@@ -1701,10 +1701,10 @@ test('idle: fades in after the timeout and renders clock, date and nothing else'
   // and text only: no <img>, no SVG data URI (findings 13 section 8).
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes(':'), 'the clock is rendered');
-  assert.ok(texts.some(t => /^[А-ЯІЇЄҐ’]+ \u00b7 \d+ [А-ЯІЇЄҐ]+$/.test(t)), 'the date is rendered');
-  assert.equal(texts.includes('ВХОДИ ТА ДЖЕРЕЛА'), false, 'no dock chrome');
-  assert.equal(texts.includes('СИГНАЛ') || texts.includes('STANDBY'), false, 'no dock tiles');
-  assert.equal(texts.includes('ЗАСТОСУНКИ'), false, 'no apps row');
+  assert.ok(texts.some(t => /^[А-ЯІЇЄҐ][а-яіїєґ’]+ \u00b7 \d+ [А-ЯІЇЄҐ][а-яіїєґ]+$/.test(t)), 'the date is rendered');
+  assert.equal(texts.includes('INPUTS & SOURCES'), false, 'no dock chrome');
+  assert.equal(texts.includes('LIVE') || texts.includes('STANDBY'), false, 'no dock tiles');
+  assert.equal(texts.includes('APPS'), false, 'no apps row');
   assert.equal(flat.some(n => n.data && n.data.attrs && n.data.attrs.role === 'status'),
     false, 'no HUD pill');
   assert.equal(flat.filter(n => n.tag === 'img').length, 0, 'no images');
@@ -2267,7 +2267,7 @@ test('clock format: toggles 24-hour / 12-hour in Home settings and formats heade
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_clock_12h'), 'true');
   assert.equal(v.settingsRows()[idx].value, '12 год');
-  assert.deepEqual(Object.assign({}, v.clockParts()), { h: '1', m: '05', ampm: 'пп' });
+  assert.deepEqual(Object.assign({}, v.clockParts()), { h: '1', m: '05', ampm: 'PM' });
   const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
   assert.equal(flat.filter(n => n.data && n.data.style &&
     String(n.data.style.border || '').includes('2px solid #ffffff')).length, 0,
@@ -2473,7 +2473,7 @@ test('settings: Inputs toggles show/hide with Left/Right, refuses hiding last in
   // Render REORDER INPUTS panel cleanly.
   const texts = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })))
     .flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('ПОРЯДОК ВХОДІВ'));
+  assert.ok(texts.includes('Порядок входів'));
   assert.ok(texts.includes('Скинути порядок'));
 
   // Activate Reset order row.
@@ -2510,7 +2510,7 @@ test('signal detection: supports SDK camelCase hasSignal/isSignal and ORs snake_
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
   assert.ok(texts.includes('4 live'), 'all 4 signal conventions count toward live inputs');
   assert.ok(texts.includes('connected'), 'focused PlayStation 5 renders as connected');
-  assert.equal(texts.filter(t => t === 'СИГНАЛ').length, 4, 'all 4 live inputs render LIVE dots');
+  assert.equal(texts.filter(t => t === 'LIVE').length, 4, 'all 4 live inputs render LIVE dots');
   v.stop();
 });
 
@@ -2568,7 +2568,7 @@ test('default boot input: launches pinned HDMI on boot regardless of signal, aut
   const bootBadges = flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-boot-badge'] === 'true');
   assert.equal(bootBadges.length, 1, 'pinned dock tile renders BOOT badge');
   const texts = flat.flatMap(n => n.children || []).filter(c => typeof c === 'string');
-  assert.ok(texts.includes('під час увімкнення'), 'focused hero cue marks boot default');
+  assert.ok(texts.includes('boot default'), 'focused hero cue marks boot default');
 
   // Subsequent source refresh with changed live signals must NOT cancel a forced boot countdown.
   f.notify()({
@@ -2724,7 +2724,7 @@ test('clock: reads the TV wall time from sdk.datetime.getLocalDate UTC fields', 
   assert.equal(v.now.getDay(), 0, 'weekday follows the wall date (a Sunday)');
   assert.deepEqual({ ...v.clockParts() }, { h: '01', m: '02', ampm: '' });
   v.prefs = { clock12h: true };
-  assert.deepEqual({ ...v.clockParts() }, { h: '1', m: '02', ampm: 'дп' });
+  assert.deepEqual({ ...v.clockParts() }, { h: '1', m: '02', ampm: 'AM' });
 });
 
 test('clock: the wall date is used across a day and year boundary', () => {

@@ -1323,7 +1323,7 @@
           var hrs = this.now.getHours();
           var mins = p2(this.now.getMinutes());
           if (this.prefs && this.prefs.clock12h) {
-            return { h: String(hrs % 12 || 12), m: mins, ampm: hrs >= 12 ? "\u043f\u043f" : "\u0434\u043f" };
+            return { h: String(hrs % 12 || 12), m: mins, ampm: hrs >= 12 ? "PM" : "AM" };
           }
           return { h: p2(hrs), m: mins, ampm: "" };
         },
@@ -2234,10 +2234,10 @@
         var vm = this;
         var scale = (this.width || 1920) / 1920;
         var reduceMotion = this.reduceMotion();
-        var days = ["\u041d\u0415\u0414\u0406\u041b\u042f", "\u041f\u041e\u041d\u0415\u0414\u0406\u041b\u041e\u041a", "\u0412\u0406\u0412\u0422\u041e\u0420\u041e\u041a", "\u0421\u0415\u0420\u0415\u0414\u0410", "\u0427\u0415\u0422\u0412\u0415\u0420", "\u041f\u2019\u042f\u0422\u041d\u0418\u0426\u042f", "\u0421\u0423\u0411\u041e\u0422\u0410"];
+        var days = ["\u041d\u0435\u0434\u0456\u043b\u044f", "\u041f\u043e\u043d\u0435\u0434\u0456\u043b\u043e\u043a", "\u0412\u0456\u0432\u0442\u043e\u0440\u043e\u043a", "\u0421\u0435\u0440\u0435\u0434\u0430", "\u0427\u0435\u0442\u0432\u0435\u0440", "\u041f\u2019\u044f\u0442\u043d\u0438\u0446\u044f", "\u0421\u0443\u0431\u043e\u0442\u0430"];
         // Month names in the genitive case, the form that follows a day number.
-        var months = ["\u0421\u0406\u0427\u041d\u042f", "\u041b\u042e\u0422\u041e\u0413\u041e", "\u0411\u0415\u0420\u0415\u0417\u041d\u042f", "\u041a\u0412\u0406\u0422\u041d\u042f", "\u0422\u0420\u0410\u0412\u041d\u042f", "\u0427\u0415\u0420\u0412\u041d\u042f", "\u041b\u0418\u041f\u041d\u042f",
-          "\u0421\u0415\u0420\u041f\u041d\u042f", "\u0412\u0415\u0420\u0415\u0421\u041d\u042f", "\u0416\u041e\u0412\u0422\u041d\u042f", "\u041b\u0418\u0421\u0422\u041e\u041f\u0410\u0414\u0410", "\u0413\u0420\u0423\u0414\u041d\u042f"];
+        var months = ["\u0421\u0456\u0447\u043d\u044f", "\u041b\u044e\u0442\u043e\u0433\u043e", "\u0411\u0435\u0440\u0435\u0437\u043d\u044f", "\u041a\u0432\u0456\u0442\u043d\u044f", "\u0422\u0440\u0430\u0432\u043d\u044f", "\u0427\u0435\u0440\u0432\u043d\u044f", "\u041b\u0438\u043f\u043d\u044f",
+          "\u0421\u0435\u0440\u043f\u043d\u044f", "\u0412\u0435\u0440\u0435\u0441\u043d\u044f", "\u0416\u043e\u0432\u0442\u043d\u044f", "\u041b\u0438\u0441\u0442\u043e\u043f\u0430\u0434\u0430", "\u0413\u0440\u0443\u0434\u043d\u044f"];
         var dateText = days[this.now.getDay()] + " \u00b7 " + this.now.getDate() + " " + months[this.now.getMonth()];
         var clock = this.clockParts();
 
@@ -2750,14 +2750,14 @@
             // [custom] connected / no-signal status and "Press OK" cue removed;
             // only a port / boot tag shows here when relevant.
             nodes.push(okCue(114, 1746, null, "", "",
-              showPort, "", focusIsBoot ? "\u043f\u0456\u0434 \u0447\u0430\u0441 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u043d\u044f" : ""));
+              showPort, "", focusIsBoot ? "boot default" : ""));
           }
         }
 
         var dock = this.dockItems(), start = this.dockStart();
         // [custom] section eyebrow restored just above the inputs row (the "n of m"
         // counter stays gone; dimmed tiles at the edges signal more inputs).
-        nodes.push(label(112, 1756, 16, "\u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, 1756, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2827,15 +2827,15 @@
                 borderRadius: 4, backgroundColor: "#10b981",
                 boxShadow: "0 0 10px rgba(16,185,129,0.8)"
               }) }));
-              tile.push(h("div", { style: box(34, 16, 64, 18, {
+              tile.push(h("div", { style: box(34, 16, 46, 18, {
                 fontSize: 12, lineHeight: 18, fontWeight: "700",
                 letterSpacing: s(1.4),
                 color: focused ? "#6ee7b7" : "#34d399"
-              }) }, ["\u0421\u0418\u0413\u041d\u0410\u041b"]));
+              }) }, ["LIVE"]));
               if (isBoot) {
                 tile.push(h("div", {
                   attrs: { "data-boot-badge": "true" },
-                  style: box(102, 15, 64, 20, {
+                  style: box(82, 15, 52, 20, {
                     borderRadius: 10,
                     backgroundColor: "rgba(56,189,248,0.16)",
                     border: "1px solid rgba(56,189,248,0.38)",
@@ -2843,7 +2843,7 @@
                     fontWeight: "700", letterSpacing: s(1),
                     color: focused ? "#bae6fd" : "#7dd3fc"
                   })
-                }, ["\u0421\u0422\u0410\u0420\u0422"]));
+                }, ["BOOT"]));
               }
             } else if (isBoot) {
               tile.push(h("div", { style: box(20, 21, 8, 8, {
@@ -2852,12 +2852,12 @@
               }) }));
               tile.push(h("div", {
                 attrs: { "data-boot-badge": "true" },
-                style: box(34, 16, 64, 18, {
+                style: box(34, 16, 52, 18, {
                   fontSize: 12, lineHeight: 18, fontWeight: "700",
                   letterSpacing: s(1.4),
                   color: focused ? "#bae6fd" : "#7dd3fc"
                 })
-              }, ["\u0421\u0422\u0410\u0420\u0422"]));
+              }, ["BOOT"]));
             } else {
               tile.push(h("div", { style: box(20, 22, 6, 6, {
                 borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
@@ -2900,7 +2900,7 @@
         }) }, [
           cueCapsule([
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  \u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"
+            "  APPS"
           ])
         ]));
         // [custom] and this cue points DOWN to the system band (Settings & Launcher).
@@ -2909,7 +2909,7 @@
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
-            "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f  ",
+            "SETTINGS  ",
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
           ])
         ]));
@@ -2922,7 +2922,7 @@
           textAlign: "center", pointerEvents: "none"
         }) }, [
           cueCapsule([
-            "\u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410  ",
+            "INPUTS & SOURCES  ",
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
           ])
         ]));
@@ -2950,7 +2950,7 @@
 
         // [custom] section eyebrow restored just above the apps row (the "n of m"
         // meta stays gone; dimmed tiles at the edges signal overflow).
-        nodes.push(label(112, rowY + 676, 16, "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, rowY + 676, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2985,10 +2985,10 @@
         }) }, [
           cueCapsule([
             h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  \u0412\u0425\u041e\u0414\u0418 \u0422\u0410 \u0414\u0416\u0415\u0420\u0415\u041b\u0410"
+            "  INPUTS & SOURCES"
           ])
         ]));
-        nodes.push(label(112, sysY + 676, 16, "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, sysY + 676, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
         var sysItems = this.systemItems();
@@ -3328,14 +3328,14 @@
           var spX = 440, spY = 96, spW = 1040, spH = 888;
           var spPanel = [specularEdge(spW, 44, 0.35)];
           var activeGroup = this.savedGroups()[this.groupIndex];
-          var nameTitle = this.nameMode === "create-group" ? "\u041d\u041e\u0412\u0410 \u0413\u0420\u0423\u041f\u0410" :
-            this.nameMode === "rename-group" ? "\u041d\u0410\u0417\u0412\u0410 \u0413\u0420\u0423\u041f\u0418" : "\u041d\u0410\u0417\u0412\u0410 \u0412\u0425\u041e\u0414\u0423";
-          var spTitles = { root: "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f \u0413\u041e\u041b\u041e\u0412\u041d\u041e\u0413\u041e \u0415\u041a\u0420\u0410\u041d\u0410", apps: "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418",
-            inputs: "\u0412\u0425\u041e\u0414\u0418", "input-order": "\u041f\u041e\u0420\u042f\u0414\u041e\u041a \u0412\u0425\u041e\u0414\u0406\u0412",
-            groups: "\u0413\u0420\u0423\u041f\u0418 \u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0406\u0412",
-            group: activeGroup ? activeGroup.name : "\u0413\u0420\u0423\u041f\u0410",
-            "group-members": "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418 \u0412 \u0413\u0420\u0423\u041f\u0406",
-            "delete-group": "\u0412\u0418\u0414\u0410\u041b\u0418\u0422\u0418 \u0413\u0420\u0423\u041f\u0423?",
+          var nameTitle = this.nameMode === "create-group" ? "\u041d\u043e\u0432\u0430 \u0433\u0440\u0443\u043f\u0430" :
+            this.nameMode === "rename-group" ? "\u041d\u0430\u0437\u0432\u0430 \u0433\u0440\u0443\u043f\u0438" : "\u041d\u0430\u0437\u0432\u0430 \u0432\u0445\u043e\u0434\u0443";
+          var spTitles = { root: "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", apps: "\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438",
+            inputs: "\u0412\u0445\u043e\u0434\u0438", "input-order": "\u041f\u043e\u0440\u044f\u0434\u043e\u043a \u0432\u0445\u043e\u0434\u0456\u0432",
+            groups: "\u0413\u0440\u0443\u043f\u0438 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432",
+            group: activeGroup ? activeGroup.name : "\u0413\u0440\u0443\u043f\u0430",
+            "group-members": "\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438 \u0432 \u0433\u0440\u0443\u043f\u0456",
+            "delete-group": "\u0412\u0438\u0434\u0430\u043b\u0438\u0442\u0438 \u0433\u0440\u0443\u043f\u0443?",
             name: nameTitle };
           var spHints = {
             root: "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u2039 \u203a: \u0437\u043c\u0456\u043d\u0438\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0437\u0430\u043a\u0440\u0438\u0442\u0438",
@@ -3351,7 +3351,7 @@
           spPanel.push(h("div", { style: box(56, 34, spW - 112, 26, {
             fontSize: 22, lineHeight: 26, fontWeight: "600",
             color: "#cbd5e1", letterSpacing: s(1)
-          }) }, [spTitles[this.settingsPage] || "\u041d\u0410\u041b\u0410\u0428\u0422\u0423\u0412\u0410\u041d\u041d\u042f \u0413\u041e\u041b\u041e\u0412\u041d\u041e\u0413\u041e \u0415\u041a\u0420\u0410\u041d\u0410"]));
+          }) }, [spTitles[this.settingsPage] || "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430"]));
           spPanel.push(h("div", { style: box(56, 66, spW - 112, 20, {
             fontSize: 16, lineHeight: 20, fontWeight: "400", color: "#64748b"
           }) }, [spHints[this.settingsPage] || ""]));
