@@ -1543,7 +1543,7 @@ test('first frame: the dock paints placeholder tiles at final geometry before th
   let flat = flatten(draw());
   let ph = placeholders(flat);
   assert.equal(ph.length, 5, 'one full page of sculptural placeholders');
-  assert.ok(!texts(flat).includes('входів не знайдено'),
+  assert.ok(!texts(flat).includes('Входів не знайдено'),
     'pre-payload is not a verdict about the inputs');
   assert.ok(!texts(flat).includes('TV'), 'no real tiles yet');
   const phTile = ph[0].data.style;
@@ -1595,7 +1595,8 @@ test('first frame: the dock paints placeholder tiles at final geometry before th
   deliver({ apps: [], sources: [], errors: [], waiting: false });
   flat = flatten(draw());
   assert.equal(placeholders(flat).length, 0);
-  assert.ok(texts(flat).includes('входів не знайдено'));
+  assert.ok(texts(flat).includes('Входів не знайдено'));
+  assert.ok(texts(flat).includes('Телевізор не повідомив жодного входу'), 'the empty dock says why');
   v.stop();
 });
 
@@ -3143,5 +3144,31 @@ test('settings row: square door tiles on the same sliding row', () => {
   const ring = flat.find(n => n.data && n.data.key === 'system-ring');
   assert.equal(ring.data.style.transform, 'translate(296px, 0px)');
   assert.equal(ring.data.style.visibility, 'visible');
+  v.stop();
+});
+
+test('empty states say whether the list is loading, hidden by the user, or not reported', () => {
+  const f = setup(), v = f.instance;
+  let deliver;
+  f.root.AlvidaaNativePlatform = (_sdk, callback) => ({
+    start() { deliver = callback; },
+    stop() {},
+    launchApp() {}, changeSource() {}, openSettings() {}
+  });
+  v.start();
+  deliver({ apps: [], sources: [], errors: [], retrying: true });
+  assert.equal(v.emptyState('inputs').title, 'Шукаємо входи…');
+  assert.equal(v.emptyState('apps').title, 'Завантажуємо застосунки…');
+  deliver({ apps: [], sources: [], errors: [], retrying: false });
+  assert.deepEqual({ ...v.emptyState('inputs') },
+    { title: 'Входів не знайдено', hint: 'Телевізор не повідомив жодного входу' });
+  assert.deepEqual({ ...v.emptyState('apps') },
+    { title: 'Застосунків не знайдено', hint: 'Телевізор не повідомив жодного застосунку' });
+  f.store.set('alvidaa_hidden_apps', JSON.stringify(['1']));
+  v.readPrefs();
+  deliver({ apps: [{ appId: '1', appName: 'Netflix' }], sources: [], errors: [], retrying: false });
+  assert.equal(v.apps.length, 0);
+  assert.deepEqual({ ...v.emptyState('apps') },
+    { title: 'Усі застосунки приховано', hint: 'Показати їх: Головний екран › Застосунки' });
   v.stop();
 });

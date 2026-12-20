@@ -1336,6 +1336,20 @@
             }
           } catch (error) { this.showToast("\u041d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f: " + error.message); }
         },
+        // Empty-list copy for the dock, the overlay and the settings lists:
+        // still loading, everything hidden by the user, or nothing reported.
+        emptyState: function (kind) {
+          var retrying = Boolean(this._lastData && this._lastData.retrying);
+          if (kind === "inputs") {
+            if (retrying) return { title: "\u0428\u0443\u043a\u0430\u0454\u043c\u043e \u0432\u0445\u043e\u0434\u0438\u2026", hint: "" };
+            return { title: "\u0412\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", hint: "\u0422\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440 \u043d\u0435 \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0432 \u0436\u043e\u0434\u043d\u043e\u0433\u043e \u0432\u0445\u043e\u0434\u0443" };
+          }
+          if (this.allApps().length) {
+            return { title: "\u0423\u0441\u0456 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438 \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e", hint: "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0457\u0445: \u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d \u203a \u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438" };
+          }
+          if (retrying) return { title: "\u0417\u0430\u0432\u0430\u043d\u0442\u0430\u0436\u0443\u0454\u043c\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0438\u2026", hint: "" };
+          return { title: "\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", hint: "\u0422\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440 \u043d\u0435 \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0432 \u0436\u043e\u0434\u043d\u043e\u0433\u043e \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443" };
+        },
         openOverlay: function () {
           if (!this.apps.length) { this.showToast("\u0417\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e"); return; }
           this.overlay = true;
@@ -2740,7 +2754,7 @@
             var showPort = portLabel && portLabel.toLowerCase() !== heroTitle.toLowerCase() ? portLabel : "";
             var focusIsBoot = this.isBootInput(focus);
             // [custom] inputs hero lives in the bottom band now (top band + 1080).
-            nodes.push(h("div", { style: box(112, 1640, 1560, 96, {
+            nodes.push(h("div", { style: box(112, 1580, 1560, 96, {
               fontSize: 84, lineHeight: 92, fontWeight: "600",
               letterSpacing: s(-2),
               color: live ? "#f8fafc" : "#dce4f2",
@@ -2749,7 +2763,7 @@
             }) }, [heroTitle]));
             // [custom] connected / no-signal status and "Press OK" cue removed;
             // only a port / boot tag shows here when relevant.
-            nodes.push(okCue(114, 1746, null, "", "",
+            nodes.push(okCue(114, 1686, null, "", "",
               showPort, "", focusIsBoot ? "boot default" : ""));
           }
         }
@@ -2757,7 +2771,7 @@
         var dock = this.dockItems(), start = this.dockStart();
         // [custom] section eyebrow restored just above the inputs row (the "n of m"
         // counter stays gone; dimmed tiles at the edges signal more inputs).
-        nodes.push(label(112, 1752, 20, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, 1728, 20, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
@@ -2806,15 +2820,21 @@
             allowedRaster(artTable.pngs[artTable.pngFallback]) : "";
           var fallbackShape = (artTable && artTable.fallback) || "";
           for (var ph = 0; ph < ROW_VISIBLE; ph++) {
-            nodes.push(glassTile(112 + ph * ROW_PITCH, 1794, false,
+            nodes.push(glassTile(112 + ph * ROW_PITCH, 1770, false,
               inputArt(fallbackPng, fallbackPng ? "" : fallbackShape, "", false, true),
               { "data-dock-placeholder": "true", "aria-hidden": "true" }));
           }
         } else if (!dock.length) {
-          nodes.push(label(112, 1844, 28, "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", "#94a3b8", 500));
+          var dockEmpty = this.emptyState("inputs");
+          nodes.push(label(112, 1800, 32, dockEmpty.title, "#e2e8f0", 600, {
+            textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+          }));
+          if (dockEmpty.hint) nodes.push(label(112, 1846, 22, dockEmpty.hint, "#cbd5e1", 500, {
+            textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+          }));
         }
 
-        nodes.push(slidingRow("inputs", 1794, dock.length, this.dock, this.zone === "dock",
+        nodes.push(slidingRow("inputs", 1770, dock.length, this.dock, this.zone === "dock",
           start, this.moving && this.moveZone === "dock", function (i, focused) {
             var input = dock[i];
             var liveInput = signalOf(input);
@@ -2904,7 +2924,7 @@
           ])
         ]));
         // [custom] and this cue points DOWN to the system band (Settings & Launcher).
-        nodes.push(h("div", { style: box(0, 2078, 1920, 44, {
+        nodes.push(h("div", { style: box(0, 2054, 1920, 44, {
           textAlign: "center", pointerEvents: "none",
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
@@ -2918,7 +2938,7 @@
         // [custom] apps moved up to the top band (was 1080); inputs move down.
         var rowY = 0;
         // [custom] apps is the top band now; this cue points DOWN to inputs.
-        nodes.push(h("div", { style: box(0, 998, 1920, 44, {
+        nodes.push(h("div", { style: box(0, 974, 1920, 44, {
           textAlign: "center", pointerEvents: "none",
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
@@ -2940,7 +2960,7 @@
               (this.moving && this.moveZone === "apps" ? "\u041f\u0435\u0440\u0435\u043c\u0456\u0449\u0435\u043d\u043d\u044f: " : "") + focusedItem.label;
             // [custom] "Pinned favorite" sub + "Press OK to open" cue removed;
             // hero title nudged down to close the gap above the apps row.
-            nodes.push(h("div", { style: box(112, rowY + 560, 1560, 96, {
+            nodes.push(h("div", { style: box(112, rowY + 536, 1560, 96, {
               fontSize: 80, lineHeight: 88, fontWeight: "600",
               letterSpacing: s(-2), color: "#f8fafc",
               textShadow: "0 2px 24px rgba(0,0,0,0.55)",
@@ -2951,12 +2971,12 @@
 
         // [custom] section eyebrow restored just above the apps row (the "n of m"
         // meta stays gone; dimmed tiles at the edges signal overflow).
-        nodes.push(label(112, rowY + 672, 20, "APPS", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, rowY + 648, 20, "APPS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
         // Apps row, clean-home style: bare icons that fill their rounded tile.
-        nodes.push(slidingRow("apps", rowY + 714, appItems.length, this.app, this.zone === "apps",
+        nodes.push(slidingRow("apps", rowY + 690, appItems.length, this.app, this.zone === "apps",
           appStartIdx, this.moving && this.moveZone === "apps", function (ai) {
             var item = appItems[ai];
             return {
@@ -2989,14 +3009,14 @@
             "  INPUTS & SOURCES"
           ])
         ]));
-        nodes.push(label(112, sysY + 672, 20, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
+        nodes.push(label(112, sysY + 648, 20, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
           letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
         var sysItems = this.systemItems();
         if (this.zone === "system") {
           var sysFocus = sysItems[this.sys];
           if (sysFocus) {
-            nodes.push(h("div", { style: box(112, sysY + 560, 1560, 96, {
+            nodes.push(h("div", { style: box(112, sysY + 536, 1560, 96, {
               fontSize: 80, lineHeight: 88, fontWeight: "600",
               letterSpacing: s(-2), color: "#f8fafc",
               textShadow: "0 2px 24px rgba(0,0,0,0.55)",
@@ -3004,7 +3024,7 @@
             }) }, [sysFocus.kind === "launcher" ? "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430" : "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0422\u0412"]));
           }
         }
-        nodes.push(slidingRow("system", sysY + 714, sysItems.length, this.sys, this.zone === "system",
+        nodes.push(slidingRow("system", sysY + 690, sysItems.length, this.sys, this.zone === "system",
           this.rowStart(sysItems.length, this.sys), false, function (si, sFocused) {
             var sItem = sysItems[si];
             var sDoorPng = vm.doorArtPng(sItem.kind);
@@ -3140,7 +3160,7 @@
               style: {
                 position: "absolute",
                 left: "50%",
-                bottom: 24 * scale + "px",
+                bottom: 56 * scale + "px",
                 transform: "translateX(-50%)" + (hudVisible ? " translateY(0)" : " translateY(8px)"),
                 opacity: hudVisible ? 1 : 0,
                 visibility: hudVisible ? "visible" : "hidden",
@@ -3232,9 +3252,9 @@
           ];
           var ovScroll = null;
           if (!this.apps.length) {
-            panel.push(h("div", { style: box(pad, listY + 16, null, null, {
-              fontSize: 28, lineHeight: 32, color: "#94a3b8"
-            }) }, ["\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e"]));
+            var ovEmpty = this.emptyState("apps");
+            panel.push(label(pad, listY + 16, 30, ovEmpty.title, "#e2e8f0", 600));
+            if (ovEmpty.hint) panel.push(label(pad, listY + 60, 22, ovEmpty.hint, "#94a3b8", 500));
           } else if (!layout) {
             var totalFlatRows = Math.ceil(this.apps.length / OVERLAY_COLS);
             var firstRow = Math.max(0, Math.floor(this.overlayIndex / OVERLAY_COLS) - rows + 1);
@@ -3413,10 +3433,10 @@
             var spFirst = Math.max(0, Math.min(this.settingsIndex - spVisible + 1,
               Math.max(0, spRows.length - spVisible)));
             if (!spRows.length) {
-              spPanel.push(label(56, spListY + 8, 24,
-                (this.settingsPage === "inputs" || this.settingsPage === "input-order") ?
-                  "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e" : "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e",
-                "#94a3b8", 500));
+              var spEmpty = this.emptyState(
+                (this.settingsPage === "inputs" || this.settingsPage === "input-order") ? "inputs" : "apps");
+              spPanel.push(label(56, spListY + 8, 26, spEmpty.title, "#e2e8f0", 600));
+              if (spEmpty.hint) spPanel.push(label(56, spListY + 48, 20, spEmpty.hint, "#94a3b8", 500));
             }
             for (var ri = spFirst; ri < spRows.length && ri < spFirst + spVisible; ri++) {
               var spRow = spRows[ri];
@@ -3431,7 +3451,7 @@
               }
               var spMainH = spRow.sub ? 30 : rowCardH;
               spInner.push(h("div", { style: box(24, spRow.sub ? 10 : 0, spW - 112 - 300, spMainH, {
-                fontSize: 23, lineHeight: spMainH, fontWeight: "600",
+                fontSize: 24, lineHeight: spMainH, fontWeight: "600",
                 color: spFocused ? "#ffffff" : "#cbd5e1",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
               }) }, [spRow.label]));
