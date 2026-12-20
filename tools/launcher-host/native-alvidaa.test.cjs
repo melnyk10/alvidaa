@@ -361,9 +361,9 @@ test('render keeps the dock design, scales it and never loads the open web', () 
   assert.equal(flat.filter(n => ['canvas', 'iframe', 'img', 'script'].includes(n.tag)).length, 0);
   const scale = 1280 / 1920;
   const title = flat.find(n => (n.children || []).includes('INPUTS & SOURCES'));
-  assert.equal(title.data.style.fontSize, 16 * scale + 'px');
+  assert.equal(title.data.style.fontSize, 20 * scale + 'px');
   // Lengths scale with the viewport; font weights must not.
-  assert.equal(title.data.style.lineHeight, 20 * scale + 'px');
+  assert.equal(title.data.style.lineHeight, 24 * scale + 'px');
   const clock = flat.find(n => n.data && n.data.attrs && n.data.attrs['data-clock']);
   assert.equal(clock.data.style.fontWeight, '300');
   assert.equal(clock.data.style.lineHeight, 68 * scale + 'px');

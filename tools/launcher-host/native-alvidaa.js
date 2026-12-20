@@ -2553,7 +2553,7 @@
             backgroundColor: "rgba(18,24,36,0.55)",
             border: "1px solid rgba(255,255,255,0.14)",
             boxShadow: "inset 0 1px 0 rgba(255,255,255,0.16), 0 8px 22px rgba(0,0,0,0.34)",
-            fontSize: s(18), lineHeight: s(22), fontWeight: "600",
+            fontSize: s(20), lineHeight: s(24), fontWeight: "600",
             letterSpacing: s(1.3), color: "rgba(226,232,240,0.9)"
           } }, children);
         }
@@ -2654,7 +2654,7 @@
               padding: s(1) + " " + s(10), borderRadius: s(8),
               backgroundColor: "rgba(56,189,248,0.14)",
               border: "1px solid rgba(56,189,248,0.34)",
-              color: "#7dd3fc", fontSize: s(15), lineHeight: s(20),
+              color: "#7dd3fc", fontSize: s(18), lineHeight: s(22),
               fontWeight: "600", letterSpacing: s(0.6)
             } }, [bootTag]));
           }
@@ -2719,9 +2719,9 @@
               textShadow: "0 2px 20px rgba(0,0,0,0.5)"
             })
           }, clockChildren),
-          h("div", { style: box(1280, 122, 528, 24, {
-            textAlign: "right", fontSize: 16, lineHeight: 22,
-            color: "#c4d0e3", fontWeight: "600", letterSpacing: s(2),
+          h("div", { style: box(1280, 122, 528, 30, {
+            textAlign: "right", fontSize: 22, lineHeight: 28,
+            color: "#c4d0e3", fontWeight: "600", letterSpacing: s(1.5),
             textShadow: "0 1px 10px rgba(0,0,0,0.5)"
           }) }, [dateText])
         ]);
@@ -2757,8 +2757,8 @@
         var dock = this.dockItems(), start = this.dockStart();
         // [custom] section eyebrow restored just above the inputs row (the "n of m"
         // counter stays gone; dimmed tiles at the edges signal more inputs).
-        nodes.push(label(112, 1756, 16, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
-          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        nodes.push(label(112, 1752, 20, "INPUTS & SOURCES", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
         // Device art inside a square input tile: a Cobalt-safe PNG data URI via
@@ -2811,7 +2811,7 @@
               { "data-dock-placeholder": "true", "aria-hidden": "true" }));
           }
         } else if (!dock.length) {
-          nodes.push(label(112, 1844, 28, "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", "#475569", 500));
+          nodes.push(label(112, 1844, 28, "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e", "#94a3b8", 500));
         }
 
         nodes.push(slidingRow("inputs", 1794, dock.length, this.dock, this.zone === "dock",
@@ -2827,19 +2827,19 @@
                 borderRadius: 4, backgroundColor: "#10b981",
                 boxShadow: "0 0 10px rgba(16,185,129,0.8)"
               }) }));
-              tile.push(h("div", { style: box(34, 16, 46, 18, {
-                fontSize: 12, lineHeight: 18, fontWeight: "700",
+              tile.push(h("div", { style: box(34, 15, 58, 20, {
+                fontSize: 15, lineHeight: 20, fontWeight: "700",
                 letterSpacing: s(1.4),
                 color: focused ? "#6ee7b7" : "#34d399"
               }) }, ["LIVE"]));
               if (isBoot) {
                 tile.push(h("div", {
                   attrs: { "data-boot-badge": "true" },
-                  style: box(82, 15, 52, 20, {
+                  style: box(96, 13, 66, 24, {
                     borderRadius: 10,
                     backgroundColor: "rgba(56,189,248,0.16)",
                     border: "1px solid rgba(56,189,248,0.38)",
-                    fontSize: 11, lineHeight: 18, textAlign: "center",
+                    fontSize: 14, lineHeight: 22, textAlign: "center",
                     fontWeight: "700", letterSpacing: s(1),
                     color: focused ? "#bae6fd" : "#7dd3fc"
                   })
@@ -2852,8 +2852,8 @@
               }) }));
               tile.push(h("div", {
                 attrs: { "data-boot-badge": "true" },
-                style: box(34, 16, 52, 18, {
-                  fontSize: 12, lineHeight: 18, fontWeight: "700",
+                style: box(34, 15, 66, 20, {
+                  fontSize: 15, lineHeight: 20, fontWeight: "700",
                   letterSpacing: s(1.4),
                   color: focused ? "#bae6fd" : "#7dd3fc"
                 })
@@ -2919,7 +2919,8 @@
         var rowY = 0;
         // [custom] apps is the top band now; this cue points DOWN to inputs.
         nodes.push(h("div", { style: box(0, 998, 1920, 44, {
-          textAlign: "center", pointerEvents: "none"
+          textAlign: "center", pointerEvents: "none",
+          opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
             "INPUTS & SOURCES  ",
@@ -2950,8 +2951,8 @@
 
         // [custom] section eyebrow restored just above the apps row (the "n of m"
         // meta stays gone; dimmed tiles at the edges signal overflow).
-        nodes.push(label(112, rowY + 676, 16, "APPS", "rgba(214,223,238,0.82)", 600, {
-          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        nodes.push(label(112, rowY + 672, 20, "APPS", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
 
         // Apps row, clean-home style: bare icons that fill their rounded tile.
@@ -2988,8 +2989,8 @@
             "  INPUTS & SOURCES"
           ])
         ]));
-        nodes.push(label(112, sysY + 676, 16, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
-          letterSpacing: s(2.4), lineHeight: 20, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
+        nodes.push(label(112, sysY + 672, 20, "SETTINGS", "rgba(214,223,238,0.82)", 600, {
+          letterSpacing: s(2.4), lineHeight: 24, textShadow: "0 1px 10px rgba(0,0,0,0.55)"
         }));
         var sysItems = this.systemItems();
         if (this.zone === "system") {
@@ -3145,13 +3146,13 @@
                 visibility: hudVisible ? "visible" : "hidden",
                 transition: "opacity 180ms ease-out, transform 180ms ease-out",
                 pointerEvents: "none",
-                padding: (9 * scale) + "px " + (24 * scale) + "px",
-                borderRadius: (22 * scale) + "px",
+                padding: (11 * scale) + "px " + (28 * scale) + "px",
+                borderRadius: (26 * scale) + "px",
                 backgroundColor: isAutoSwitch ? "rgba(12, 22, 38, 0.95)" : "rgba(15, 23, 42, 0.92)",
                 border: isAutoSwitch ? "1px solid rgba(56, 189, 248, 0.48)" : "1px solid rgba(255, 255, 255, 0.20)",
                 boxShadow: isAutoSwitch ? "0 14px 38px rgba(0, 0, 0, 0.70)" : "0 12px 32px rgba(0, 0, 0, 0.58)",
-                fontSize: (18 * scale) + "px",
-                lineHeight: (24 * scale) + "px",
+                fontSize: (22 * scale) + "px",
+                lineHeight: (30 * scale) + "px",
                 fontWeight: "500",
                 color: "#f8fafc",
                 whiteSpace: "nowrap"
@@ -3191,13 +3192,13 @@
               padding: s(2) + " " + s(10), borderRadius: s(8),
               backgroundColor: "rgba(255,255,255,0.06)",
               border: "1px solid rgba(255,255,255,0.10)",
-              fontSize: s(13), lineHeight: s(18), fontWeight: "600",
+              fontSize: s(16), lineHeight: s(22), fontWeight: "600",
               letterSpacing: s(1.4), textTransform: "uppercase",
               color: "#cbd5e1", marginRight: s(12)
             } }, [groupName || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
             h("span", { style: {
               display: "inline-block", verticalAlign: "middle",
-              fontSize: s(16), fontWeight: "500", color: "#64748b"
+              fontSize: s(20), fontWeight: "500", color: "#94a3b8"
             } }, [shown ? ((this.overlayIndex + 1) + " \u0437 " + shown) : "\u043d\u0435\u043c\u0430\u0454 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432"])
           ];
           var panel = [
@@ -3210,18 +3211,18 @@
             h("div", { style: box(pad, 32, 4, 52, {
               borderRadius: 2, backgroundColor: focusAccent
             }) }),
-            h("div", { style: box(pad + 20, 26, panelW - 2 * pad - 380, 36, {
+            h("div", { style: box(pad + 20, 24, panelW - 2 * pad - 430, 36, {
               fontSize: 30, lineHeight: 36, fontWeight: "600", color: "#f8fafc",
               letterSpacing: s(-0.4), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
             }) }, [focusedApp ? String(focusedApp.appName || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418") : "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
-            h("div", { style: box(pad + 20, 68, panelW - 2 * pad - 380, 24, {
-              lineHeight: 24, whiteSpace: "nowrap", overflow: "hidden"
+            h("div", { style: box(pad + 20, 66, panelW - 2 * pad - 430, 30, {
+              lineHeight: 30, whiteSpace: "nowrap", overflow: "hidden"
             }) }, metaChildren),
-            h("div", { style: box(panelW - pad - 310, 40, 310, 36, {
+            h("div", { style: box(panelW - pad - 360, 38, 360, 40, {
               borderRadius: 18,
               backgroundColor: "rgba(255,255,255,0.045)",
               border: "1px solid rgba(255,255,255,0.10)",
-              fontSize: 15, lineHeight: 34, textAlign: "center",
+              fontSize: 18, lineHeight: 38, textAlign: "center",
               fontWeight: "500", color: "#94a3b8"
             }) }, ["OK: \u0432\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0437\u0430\u043a\u0440\u0438\u0442\u0438"]),
             h("div", { style: box(pad, 108, panelW - 2 * pad, 1, {
@@ -3232,7 +3233,7 @@
           var ovScroll = null;
           if (!this.apps.length) {
             panel.push(h("div", { style: box(pad, listY + 16, null, null, {
-              fontSize: 28, lineHeight: 32, color: "#475569"
+              fontSize: 28, lineHeight: 32, color: "#94a3b8"
             }) }, ["\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e"]));
           } else if (!layout) {
             var totalFlatRows = Math.ceil(this.apps.length / OVERLAY_COLS);
@@ -3281,13 +3282,13 @@
                 if (vr + 1 < layout.length && y + headerH + (OVERLAY_CELL - 24) > maxBottom) break;
                 var cnt = groupCounts[slot.header];
                 panel.push(h("div", { style: box(pad, y + 18, panelW - 2 * pad, 24, {
-                  fontSize: 14, lineHeight: 24, fontWeight: "600",
+                  fontSize: 18, lineHeight: 24, fontWeight: "600",
                   letterSpacing: s(2.2), textTransform: "uppercase", color: "#94a3b8"
                 }) }, [
                   slot.header,
                   cnt != null ? h("span", { style: {
-                    marginLeft: s(10), fontSize: s(13), fontWeight: "500",
-                    letterSpacing: "0", textTransform: "none", color: "#64748b"
+                    marginLeft: s(10), fontSize: s(16), fontWeight: "500",
+                    letterSpacing: "0", textTransform: "none", color: "#94a3b8"
                   } }, [String(cnt)]) : ""
                 ]));
                 panel.push(h("div", { style: box(pad, y + 46, panelW - 2 * pad, 1, {
@@ -3348,12 +3349,12 @@
             "delete-group": "OK: \u0432\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
             name: "OK: \u0432\u0432\u0435\u0441\u0442\u0438 \u0441\u0438\u043c\u0432\u043e\u043b \u00b7 \u041d\u0430\u0437\u0430\u0434: \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438"
           };
-          spPanel.push(h("div", { style: box(56, 34, spW - 112, 26, {
-            fontSize: 22, lineHeight: 26, fontWeight: "600",
+          spPanel.push(h("div", { style: box(56, 32, spW - 112, 30, {
+            fontSize: 26, lineHeight: 30, fontWeight: "600",
             color: "#cbd5e1", letterSpacing: s(1)
           }) }, [spTitles[this.settingsPage] || "\u041d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430"]));
-          spPanel.push(h("div", { style: box(56, 66, spW - 112, 20, {
-            fontSize: 16, lineHeight: 20, fontWeight: "400", color: "#64748b"
+          spPanel.push(h("div", { style: box(56, 68, spW - 112, 26, {
+            fontSize: 20, lineHeight: 26, fontWeight: "400", color: "#94a3b8"
           }) }, [spHints[this.settingsPage] || ""]));
           spPanel.push(h("div", { style: box(56, 98, spW - 112, 1, {
             pointerEvents: "none",
@@ -3374,7 +3375,7 @@
               }) }, [this.nameDraft,
                 h("span", { style: { color: "#38bdf8" } }, ["\u258c"])]),
               h("div", { style: box(spW - 112 - 104, 0, 80, 84, {
-                fontSize: 18, lineHeight: 84, textAlign: "right", color: "#64748b"
+                fontSize: 22, lineHeight: 84, textAlign: "right", color: "#94a3b8"
               }) }, [nameCount + "/" + nameLimit])
             ]));
             var kbCellW = (spW - 112) / KB_COLS, kbCellH = 74, kbGridY = 226;
@@ -3415,7 +3416,7 @@
               spPanel.push(label(56, spListY + 8, 24,
                 (this.settingsPage === "inputs" || this.settingsPage === "input-order") ?
                   "\u0432\u0445\u043e\u0434\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e" : "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432 \u043d\u0435 \u0437\u043d\u0430\u0439\u0434\u0435\u043d\u043e",
-                "#475569", 500));
+                "#94a3b8", 500));
             }
             for (var ri = spFirst; ri < spRows.length && ri < spFirst + spVisible; ri++) {
               var spRow = spRows[ri];
@@ -3429,14 +3430,14 @@
                 }) }));
               }
               var spMainH = spRow.sub ? 30 : rowCardH;
-              spInner.push(h("div", { style: box(24, spRow.sub ? 12 : 0, spW - 112 - 276, spMainH, {
+              spInner.push(h("div", { style: box(24, spRow.sub ? 10 : 0, spW - 112 - 300, spMainH, {
                 fontSize: 23, lineHeight: spMainH, fontWeight: "600",
                 color: spFocused ? "#ffffff" : "#cbd5e1",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
               }) }, [spRow.label]));
               if (spRow.sub) {
-                spInner.push(h("div", { style: box(24, 44, spW - 112 - 276, 22, {
-                  fontSize: 16, lineHeight: 22, color: "#64748b",
+                spInner.push(h("div", { style: box(24, 40, spW - 112 - 300, 26, {
+                  fontSize: 20, lineHeight: 26, color: "#94a3b8",
                   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
                 }) }, [spRow.sub]));
               }
@@ -3447,7 +3448,7 @@
                   (spRow.kind === "boot-input" && spRow.value !== "\u0432\u0438\u043c\u043a.") ||
                   (spRow.kind === "wallpaper" && spRow.value !== "\u0422\u0435\u043c\u043d\u0438\u0439 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u0456\u0437\u043c") ||
                   (spRow.kind === "input-order-item" && spRow.value !== "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e");
-                spInner.push(h("div", { style: box(spW - 112 - 248, (rowCardH - 36) / 2, 194, 34, {
+                spInner.push(h("div", { style: box(spW - 112 - 274, (rowCardH - 36) / 2, 220, 34, {
                   borderRadius: 18,
                   padding: "0 " + s(14),
                   whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
@@ -3455,7 +3456,7 @@
                     valAccent ? "rgba(56,189,248,0.14)" : "rgba(255,255,255,0.05)",
                   border: "1px solid " + (valPositive ? "rgba(52,211,153,0.34)" :
                     valAccent ? "rgba(56,189,248,0.32)" : "rgba(255,255,255,0.09)"),
-                  fontSize: 17, lineHeight: 34, textAlign: "center",
+                  fontSize: 20, lineHeight: 34, textAlign: "center",
                   fontWeight: "600",
                   color: valPositive ? "#34d399" : valAccent ? "#7dd3fc" : "#94a3b8"
                 }) }, [spRow.value]));
