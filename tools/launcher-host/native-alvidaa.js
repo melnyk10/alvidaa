@@ -2077,6 +2077,7 @@
                 playsinline: "playsinline", poster: idleWallpaper || "",
                 "data-wallpaper-video": "true", "aria-hidden": "true"
               },
+              domProps: { muted: true, playsInline: true },
               style: {
                 position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
                 objectFit: "cover", pointerEvents: "none"
@@ -2917,6 +2918,7 @@
               playsinline: "playsinline", poster: wallpaper || "",
               "data-wallpaper-video": "true", "aria-hidden": "true"
             },
+            domProps: { muted: true, playsInline: true },
             style: {
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               objectFit: "cover", pointerEvents: "none"

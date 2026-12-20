@@ -5,6 +5,7 @@
  *   node native-install.cjs list
  *   node native-install.cjs install <variant> --model <id> --host <ip> [--force] [--no-watcher]
  *       [--no-input-art] [--input-art <file.json>] [--no-device-art]
+ *       [--video-wallpaper <url>]
  *   node native-install.cjs rollback --model <id> --host <ip> [--no-watcher]
  *   node native-install.cjs status   --model <id> --host <ip>
  *   node native-install.cjs doctor   --model <id> --host <ip>   (read-only diagnosis, issue #52)
@@ -685,6 +686,7 @@ function install(id, opts) {
   if (art.map && Object.keys(art.map).length) buildOptions.inputArt = art.map;
   if (deviceArt) buildOptions.deviceArt = deviceArt;
   if (appColours.map && Object.keys(appColours.map).length) buildOptions.appColours = appColours.map;
+  if (opts.videoWallpaper) buildOptions.videoWallpaper = opts.videoWallpaper;
   const candidate = builder.build(localStock, out, m.stock_sha256,
     Object.keys(buildOptions).length ? buildOptions : undefined);
   if (deviceArt) {
@@ -800,7 +802,7 @@ function list() {
   for (const [id, m] of Object.entries(MODELS.models)) {
     console.log('  ' + id.padEnd(12) + m.name + '  engine ' + m.engine);
   }
-  console.log('\ninstall: node tools/launcher-host/native-install.cjs install <variant> --model <id> --host <tv-ip>');
+  console.log('\ninstall: node tools/launcher-host/native-install.cjs install <variant> --model <id> --host <tv-ip> [--video-wallpaper <url>]');
 }
 
 function parse(argv) {
@@ -809,7 +811,7 @@ function parse(argv) {
   const positional = [];
   const opts = { port: 2222, key: path.join(REPO, 'server/keys/tv_root_ed25519'), dryRun: false, force: false,
     noWatcher: false, noInputArt: false, inputArtFile: null, noDeviceArt: false,
-    appColoursFile: null,
+    appColoursFile: null, videoWallpaper: null,
     noRecord: false, noVerify: false, noDrift: false, help: false };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -826,6 +828,7 @@ function parse(argv) {
     else if (arg === '--no-drift') opts.noDrift = true;
     else if (arg === '--input-art') opts.inputArtFile = args[++i];
     else if (arg === '--app-colours') opts.appColoursFile = args[++i];
+    else if (arg === '--video-wallpaper') opts.videoWallpaper = args[++i];
     else if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--help') opts.help = true;
     else positional.push(arg);

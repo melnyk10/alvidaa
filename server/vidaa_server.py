@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import socket
 import ssl
 import struct
@@ -44,6 +45,7 @@ LAUNCHER_FILE = os.path.join(KEYS, "launcher.json")
 CONFIG_FILE = os.path.join(HERE, "config.json")
 RECON_FILE = os.path.join(HERE, "recon-report.json")
 HOMEBREW_CATALOG_FILE = os.path.join(HERE, "..", "tools", "homebrew", "catalog.json")
+WALLPAPER_VIDEO_FILE = os.path.join(HERE, "..", "tools", "launcher-host", "assets", "snowy-forest-wallpaper.mp4")
 CONFIG_WRITE_LOCK = threading.Lock()
 WATCHER_DELAY_MAX = 60
 HOST = sys.argv[1] if (__name__ == "__main__" and len(sys.argv) > 1) else os.environ.get("HISENSE_HOST", "")
@@ -946,6 +948,46 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_wallpaper_video(self, send_body):
+        # The native Home's looping wallpaper video, streamed with Range
+        # support so the TV's <video> can seek and loop the bundled mp4.
+        video = WALLPAPER_VIDEO_FILE
+        if not os.path.isfile(video):
+            self.send_error(404)
+            return
+        total = os.path.getsize(video)
+        rng = self.headers.get("Range")
+        start, end = 0, total - 1
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m:
+                start = int(m.group(1)) if m.group(1) else 0
+                end = int(m.group(2)) if m.group(2) else total - 1
+        if start < 0 or start >= total or end >= total or start > end:
+            self.send_response(416)
+            self.send_header("Content-Range", "bytes */%d" % total)
+            self.end_headers()
+            return
+        length = end - start + 1
+        self.send_response(206 if rng else 200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if rng:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
+        self.end_headers()
+        if not send_body:
+            return
+        with open(video, "rb") as f:
+            f.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = f.read(min(65536, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
     def _same_origin(self):
         origin = self.headers.get("Origin")
         if not origin:
@@ -963,6 +1005,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def do_HEAD(self):
+        u = urllib.parse.urlparse(self.path)
+        if u.path == "/wallpaper.mp4":
+            self._send_wallpaper_video(False)
+            return
+        return super().do_HEAD()
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
@@ -989,6 +1038,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+
+        if u.path == "/wallpaper.mp4":
+            self._send_wallpaper_video(True)
             return
 
         # The compact two-row launcher is staged at /next/app.html. Serve it

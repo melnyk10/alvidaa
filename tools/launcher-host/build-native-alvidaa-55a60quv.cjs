@@ -34,6 +34,13 @@ function build(stockFile, output, expect = STOCK_HASH, options) {
     art += '\nself.AlvidaaNativeAppColours=' + JSON.stringify(appColours) + ';';
   }
 
+  // Optional looping video wallpaper (a URL the TV can fetch); absent by
+  // default so the candidate stays a single self-contained offline file.
+  const videoWallpaper = options && options.videoWallpaper;
+  if (typeof videoWallpaper === 'string' && videoWallpaper) {
+    art += '\nself.AlvidaaNativeVideoWallpaper=' + JSON.stringify(videoWallpaper) + ';';
+  }
+
   const candidate = '/* ' + MARKER + ' */\n' + art + '\n' + stock + '\n;\n' +
     PARTS.map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n;\n');
   new vm.Script(candidate, { filename: 'native-candidate-55a60quv.js' });

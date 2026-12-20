@@ -2037,6 +2037,21 @@ test('the build bakes AlvidaaNativeAppColours when given, nothing when not', () 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('the build bakes AlvidaaNativeVideoWallpaper when given, nothing when not', () => {
+  const { build } = require('./build-native-alvidaa.cjs');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alvidaa-video-build-'));
+  const stockFile = path.join(dir, 'stock.js');
+  const stock = '/* stock */\nself._V_M_ = { launcher: function () { return { route: [{ path: "/Launcher", component: {} }] }; } };\n';
+  fs.writeFileSync(stockFile, stock);
+  const digest = hash(Buffer.from(stock));
+  const plain = build(stockFile, null, digest);
+  assert.ok(!plain.includes('self.AlvidaaNativeVideoWallpaper='));
+  const withVideo = build(stockFile, null, digest, { videoWallpaper: 'http://192.168.0.193:8765/wallpaper.mp4' });
+  assert.ok(withVideo.includes('self.AlvidaaNativeVideoWallpaper="http://192.168.0.193:8765/wallpaper.mp4";'));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---- overlay visual pass -----------------------------------------------------
 
 function overlayPanelOf(f, v) {
