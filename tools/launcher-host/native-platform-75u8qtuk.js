@@ -133,6 +133,91 @@
           throw new Error("\u0426\u044c\u043e\u0433\u043e \u0432\u0445\u043e\u0434\u0443 \u043d\u0435\u043c\u0430\u0454 \u0432 \u0441\u043f\u0438\u0441\u043a\u0443 \u0442\u0435\u043b\u0435\u0432\u0456\u0437\u043e\u0440\u0430");
         }
         return sdk.me.req("all-inputs").invoke("changeSourceTo", sourceId, "launcher");
+      },
+      // Silent looping backdrop video on the firmware's own media player,
+      // read from the 65U85LEVS V0000.09.61B.Q0704 stock launcher (51.js,
+      // UniversalPlayer) and ads (665.js): switch to the DMP source with a
+      // session that does not update the last source, wait until it reports
+      // "switched", then media-player-service createPlayer, prepare, start.
+      // playMode 769 = OSD_RENDER 256 + VIDEO_ON 1 + SELF_CIRCULATING 512;
+      // onEos restarts in case the loop flag is ignored. onState receives
+      // "starting", "playing" or "error". Returns { stop }.
+      playBackdrop: function (url, onState) {
+        var biz = root && root._V_SDK_ && root._V_SDK_.biz;
+        var player = null, resId = null, stopped = false, timer = null, waited = 0;
+        function report(state) {
+          if (stopped) return;
+          try { onState(state); } catch (_) { /* a consumer throw must not stop playback */ }
+        }
+        function halt() {
+          stopped = true;
+          clearTimeout(timer);
+          timer = null;
+          if (!player) return;
+          try { player.stop({ resId: resId }); } catch (_) {}
+          try { player.destroyPlayer(); } catch (_) {}
+          player = null;
+        }
+        function fail() {
+          report("error");
+          halt();
+        }
+        function onDmp() {
+          try {
+            var current = JSON.parse(biz.source.getCurrentAppSource());
+            return Boolean(current && current.sourceName === "dmp" && current.sourceStatus === "switched");
+          } catch (_) { return false; }
+        }
+        function prepare() {
+          sdk.me.req("media-player-service").invokeAsync("createPlayer",
+            { appName: "launcher", streamingAppId: "", isOnlineAds: false })
+            .then(function (created) {
+              if (stopped) {
+                if (created) created.destroyPlayer();
+                return;
+              }
+              if (!created) throw new Error("no player");
+              player = created;
+              var width = Math.round(root.innerWidth || 1920);
+              var height = Math.round(root.innerHeight || 1080);
+              return created.prepare({
+                url: url, mediaType: "1", isAutoPlay: false, playMode: 769,
+                extendParam: { UserAgent: (root.navigator && root.navigator.userAgent) || "" },
+                region: "{0,0," + width + "," + height + "}",
+                callbacks: {
+                  onPrepareDone: function (e) {
+                    if (stopped || !player) return;
+                    resId = e && e.resId;
+                    if (typeof player.setDmpVolume === "function") player.setDmpVolume(0);
+                    player.start(0);
+                  },
+                  onPlaying: function () { report("playing"); },
+                  onEos: function () { if (!stopped && player) player.start(0); },
+                  error: fail
+                }
+              });
+            })
+            .catch(fail);
+        }
+        function wait() {
+          timer = null;
+          if (stopped) return;
+          if (onDmp()) { prepare(); return; }
+          waited += 250;
+          if (waited > 5000) { fail(); return; }
+          timer = setTimeout(wait, 250);
+        }
+        report("starting");
+        try {
+          biz.source.sourceSwitch(["alvidaa_timercontrol_" + Date.now() + "_NotUpdateLastSource",
+            String(biz.source.MODELJS_DEFINE.SOURCE_SWITCH_REASON_SWITCH_SOURCE),
+            "DMP", "1", JSON.stringify({ force: true })]);
+        } catch (_) {
+          timer = setTimeout(fail, 0);
+          return { stop: halt };
+        }
+        wait();
+        return { stop: halt };
       }
     };
   }

@@ -282,7 +282,7 @@
           nameMode: "input", nameReturnIndex: 0, groupIndex: 0,
           now: localNow(), width: (root && root.innerWidth) || 1920,
           toast: "", toastUntil: 0,
-          idle: false, idleAt: 0, idleFade: 1,
+          idle: false, idleAt: 0, idleFade: 1, nativeVideo: "",
           tintColour: "", tintOpacity: 0,
           autoSwitchId: null, autoSwitchName: "", autoSwitchAt: 0, autoSwitchMode: "",
           activeArt: "", activeArtId: null,
@@ -508,6 +508,7 @@
             }
           });
           this._platform.start();
+          this.syncNativeVideo();
           this._refreshTick = 0;
           this._clock = setInterval(function () {
             vm.now = localNow();
@@ -555,6 +556,7 @@
           this._running = false;
           this._payloadReceived = false;
           this._appsResolved = false;
+          this.syncNativeVideo();
           if (this._platform) this._platform.stop();
           clearInterval(this._clock);
           if (this._autoSwitchTimer) {
@@ -1300,6 +1302,38 @@
         videoWallpaper: function () {
           return this.prefs && this.prefs.wallpaper === "video" ? this.videoSource() : "";
         },
+        // [custom] A file:// video on the TV plays through the firmware's own
+        // media player when the platform adapter offers playBackdrop, the way
+        // the stock launcher plays its previews. (Whether Cobalt's <video>
+        // can play a local file is untested.) The page keeps its still
+        // backdrop until the player reports "playing", so a failed start
+        // leaves the still wallpaper up. Other URLs keep the <video> path.
+        nativeBackdrop: function () {
+          var src = this.videoWallpaper();
+          return Boolean(src && /^file:\/\//.test(src) && !this.reduceMotion() &&
+            this._platform && typeof this._platform.playBackdrop === "function");
+        },
+        syncNativeVideo: function () {
+          var url = this._running && this.nativeBackdrop() ? this.videoWallpaper() : "";
+          if (this._nativeVideo && this._nativeVideo.url === url) return;
+          if (this._nativeVideo) {
+            this._nativeVideo.handle.stop();
+            this._nativeVideo = null;
+            this.nativeVideo = "";
+          }
+          if (!url) return;
+          var vm = this, entry = { url: url, handle: null };
+          this._nativeVideo = entry;
+          entry.handle = this._platform.playBackdrop(url, function (state) {
+            if (vm._nativeVideo !== entry) return;
+            if (state === "error") {
+              vm._nativeVideo = null;
+              vm.nativeVideo = "";
+              return;
+            }
+            vm.nativeVideo = state;
+          });
+        },
         // [custom] Honour Reduce Motion (ACCESS-04): the build may set a flag,
         // else fall back to the OS media query. When on, render() drops the
         // focus zoom and the band pan, and shows the still wallpaper, keeping
@@ -1318,6 +1352,7 @@
           var next = choices[(at + (dir < 0 ? choices.length - 1 : 1)) % choices.length];
           writePref("alvidaa_wallpaper", next);
           this.readPrefs();
+          this.syncNativeVideo();
         },
         clockParts: function () {
           var hrs = this.now.getHours();
@@ -2305,7 +2340,8 @@
         // while keeping the layout serene: wallpaper, clock, date — nothing else.
         if (this.idle) {
           var idleWallpaper = this.activeWallpaper();
-          var idleVideo = this.videoWallpaper();
+          var idleVideo = this.nativeBackdrop() ? "" : this.videoWallpaper();
+          var idleNative = this.nativeVideo === "playing";
           var driftTick = this.now.getHours() * 60 + this.now.getMinutes();
           var driftX = Math.round(Math.sin(driftTick * 0.47) * 44);
           var driftY = Math.round(Math.cos(driftTick * 0.31) * 24);
@@ -2325,7 +2361,8 @@
               "aria-label": "Idle screen" },
             style: {
               position: "absolute", left: "0", top: "0", width: "100%",
-              height: "100%", overflow: "hidden", backgroundColor: "#07080c",
+              height: "100%", overflow: "hidden",
+              backgroundColor: idleNative ? "transparent" : "#07080c",
               color: "#f8fafc", opacity: this.idleFade,
               transition: "opacity 500ms ease-out",
               fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -2345,7 +2382,7 @@
                 position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
                 objectFit: "cover", pointerEvents: "none"
               }
-            }) : idleWallpaper ? h("div", { style: {
+            }) : (idleWallpaper && !idleNative) ? h("div", { style: {
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               backgroundImage: "url(" + JSON.stringify(idleWallpaper) + ")",
               backgroundSize: "cover", backgroundPosition: "center"
@@ -3059,7 +3096,8 @@
         } }, nodes);
 
         var wallpaper = this.activeWallpaper();
-        var videoWall = this.videoWallpaper();
+        var videoWall = this.nativeBackdrop() ? "" : this.videoWallpaper();
+        var nativeOn = this.nativeVideo === "playing";
         var artMap = root.AlvidaaNativeInputArt;
         var hasCustomArt = Boolean(artMap && (this.activeArt || this.outgoingArt));
 
@@ -3108,7 +3146,7 @@
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               objectFit: "cover", pointerEvents: "none"
             }
-          }) : wallpaper ? h("div", { style: {
+          }) : (wallpaper && !nativeOn) ? h("div", { style: {
             position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
             backgroundImage: "url(" + JSON.stringify(wallpaper) + ")",
             backgroundSize: "cover", backgroundPosition: "center"
@@ -3557,7 +3595,8 @@
           attrs: { id: "alvidaa-native" },
           style: {
             position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
-            overflow: "hidden", backgroundColor: "#07080c", color: "#f8fafc",
+            overflow: "hidden", backgroundColor: nativeOn ? "transparent" : "#07080c",
+            color: "#f8fafc",
             fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
           }
         }, layers);

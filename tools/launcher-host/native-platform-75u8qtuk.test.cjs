@@ -153,4 +153,84 @@ function mockSdk(overrides) {
   p.stop();
 }
 
-console.log('native-platform-75u8qtuk.test.cjs: 5 groups OK');
+// playBackdrop: DMP switch, then media-player-service create/prepare/start.
+(async () => {
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  function backdropRig(opts = {}) {
+    const log = { switches: [], prepared: [], starts: [], stops: [], destroyed: 0, volume: [] };
+    const player = {
+      prepare(o) { log.prepared.push(o); return Promise.resolve(); },
+      start(at) { log.starts.push(at); },
+      stop(o) { log.stops.push(o); },
+      destroyPlayer() { log.destroyed++; },
+      setDmpVolume(v) { log.volume.push(v); }
+    };
+    sandbox.innerWidth = 1920;
+    sandbox.innerHeight = 1080;
+    sandbox._V_SDK_ = opts.noBiz ? {} : { biz: { source: {
+      MODELJS_DEFINE: { SOURCE_SWITCH_REASON_SWITCH_SOURCE: 7 },
+      sourceSwitch(args) { log.switches.push(args); },
+      getCurrentAppSource() { return JSON.stringify({ sourceName: 'dmp', sourceStatus: 'switched' }); }
+    } } };
+    const sdk = { me: { req(name) {
+      assert.equal(name, 'media-player-service');
+      return { invokeAsync(method, arg) {
+        assert.equal(method, 'createPlayer');
+        log.created = arg;
+        return opts.rejectCreate ? Promise.reject(new Error('busy')) : Promise.resolve(player);
+      } };
+    } } };
+    return { log, p: create(sdk, () => {}) };
+  }
+
+  {
+    const { log, p } = backdropRig();
+    const states = [];
+    const url = 'file:///APPS/pkgs/tv.vidaa.app.operationui/CHA/media/snowy.mp4';
+    const handle = p.playBackdrop(url, s => states.push(s));
+    assert.equal(log.switches.length, 1);
+    const sw = [...log.switches[0]];
+    assert.match(sw[0], /^alvidaa_timercontrol_\d+_NotUpdateLastSource$/);
+    assert.deepEqual(sw.slice(1), ['7', 'DMP', '1', '{"force":true}']);
+    await flush();
+    assert.equal(log.created.isOnlineAds, false);
+    assert.equal(log.prepared.length, 1);
+    const prep = log.prepared[0];
+    assert.equal(prep.url, url);
+    assert.equal(prep.mediaType, '1');
+    assert.equal(prep.playMode, 769, 'OSD render + video only + self-looping');
+    assert.equal(prep.isAutoPlay, false);
+    assert.equal(prep.region, '{0,0,1920,1080}');
+    prep.callbacks.onPrepareDone({ resId: 5 });
+    assert.deepEqual(log.volume, [0], 'silent');
+    assert.deepEqual(log.starts, [0]);
+    prep.callbacks.onPlaying();
+    assert.deepEqual(states, ['starting', 'playing']);
+    prep.callbacks.onEos();
+    assert.deepEqual(log.starts, [0, 0], 'restarts at the end in case the loop flag is ignored');
+    handle.stop();
+    assert.deepEqual(log.stops.map(o => ({ ...o })), [{ resId: 5 }]);
+    assert.equal(log.destroyed, 1);
+    prep.callbacks.onPlaying();
+    assert.deepEqual(states, ['starting', 'playing'], 'nothing reported after stop');
+  }
+
+  {
+    const { p } = backdropRig({ noBiz: true });
+    const states = [];
+    p.playBackdrop('file:///x.mp4', s => states.push(s));
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.deepEqual(states, ['starting', 'error'], 'no biz.source: reports an error');
+  }
+
+  {
+    const { log, p } = backdropRig({ rejectCreate: true });
+    const states = [];
+    p.playBackdrop('file:///x.mp4', s => states.push(s));
+    await flush();
+    assert.deepEqual(states, ['starting', 'error'], 'createPlayer failure: reports an error');
+    assert.equal(log.prepared.length, 0);
+  }
+
+  console.log('native-platform-75u8qtuk.test.cjs: 6 groups OK');
+})().catch(error => { console.error(error); process.exitCode = 1; });

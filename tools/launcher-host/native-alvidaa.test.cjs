@@ -3172,3 +3172,61 @@ test('empty states say whether the list is loading, hidden by the user, or not r
     { title: 'Усі застосунки приховано', hint: 'Показати їх: Головний екран › Застосунки' });
   v.stop();
 });
+
+test('a file:// video plays on the firmware player, stays opaque until it plays, and stops with Home or another backdrop', () => {
+  const rig = (videoUrl) => {
+    const f = setup(), log = { plays: [], stops: 0, report: null };
+    const base = f.root.AlvidaaNativePlatform;
+    f.root.AlvidaaNativePlatform = (sdk, cb) => Object.assign(base(sdk, cb), {
+      playBackdrop(url, onState) {
+        log.plays.push(url);
+        log.report = onState;
+        return { stop() { log.stops++; } };
+      }
+    });
+    f.root.AlvidaaNativeWallpapers = {
+      default: 'fjord', order: ['fjord'], labels: { fjord: 'Fjord' },
+      items: { fjord: 'data:image/jpeg;base64,FJORD' }
+    };
+    f.root.AlvidaaNativeVideoWallpaper = videoUrl;
+    return { f, v: f.instance, log };
+  };
+  const draw = (f, v) => f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
+  const still = (f, v) => flatten(draw(f, v)).some(n => n.data && n.data.style &&
+    String(n.data.style.backgroundImage || '').includes('FJORD'));
+
+  const url = 'file:///APPS/pkgs/tv.vidaa.app.operationui/CHA/media/snowy.mp4';
+  const { f, v, log } = rig(url);
+  v.start();
+  assert.deepEqual(log.plays, [url]);
+  assert.equal(flatten(draw(f, v)).filter(n => n.tag === 'video').length, 0, 'no <video> for a native file');
+  assert.equal(draw(f, v).data.style.backgroundColor, '#07080c', 'opaque until the player plays');
+  assert.ok(still(f, v), 'the still wallpaper covers the start');
+  log.report('playing');
+  assert.equal(v.nativeVideo, 'playing');
+  assert.equal(draw(f, v).data.style.backgroundColor, 'transparent');
+  assert.ok(!still(f, v), 'the still steps aside once the video plays');
+
+  v.cycleWallpaper(1);
+  assert.equal(v.prefs.wallpaper, 'fjord');
+  assert.equal(log.stops, 1, 'picking a still stops the player');
+  assert.equal(v.nativeVideo, '');
+  v.cycleWallpaper(-1);
+  assert.equal(log.plays.length, 2, 'picking the video again restarts it');
+
+  log.report('error');
+  assert.equal(v.nativeVideo, '');
+  assert.ok(still(f, v), 'a failed start leaves the still up');
+  v.stop();
+  assert.equal(log.stops, 1, 'nothing left to stop after an error');
+  v.start();
+  assert.equal(log.plays.length, 3, 'Home tries again on the next start');
+  v.stop();
+  assert.equal(log.stops, 2, 'leaving Home stops the player');
+
+  const http = rig('http://192.168.0.193:8765/wallpaper.mp4');
+  http.v.start();
+  assert.equal(http.log.plays.length, 0, 'an http URL keeps the <video> path');
+  assert.equal(flatten(draw(http.f, http.v)).filter(n => n.tag === 'video').length, 1);
+  http.v.stop();
+});
