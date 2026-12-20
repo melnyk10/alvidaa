@@ -18,7 +18,8 @@ const HEIGHT = 1080;
 const ART_DIR = path.join(__dirname, 'input-art');
 const PRESETS = [
   { id: 'fjord', label: '\u041f\u0456\u0432\u043d\u0456\u0447\u043d\u0438\u0439 \u0444\u0456\u043e\u0440\u0434', file: 'wallpaper-fjord.jpg' },
-  { id: 'waves', label: '\u041e\u0431\u0441\u0438\u0434\u0456\u0430\u043d\u043e\u0432\u0456 \u0445\u0432\u0438\u043b\u0456', file: 'wallpaper-waves.jpg' }
+  { id: 'waves', label: '\u041e\u0431\u0441\u0438\u0434\u0456\u0430\u043d\u043e\u0432\u0456 \u0445\u0432\u0438\u043b\u0456', file: 'wallpaper-waves.jpg' },
+  { id: 'winter', label: '\u042f\u043f\u043e\u043d\u0441\u044c\u043a\u0430 \u0437\u0438\u043c\u0430', file: 'wallpaper-winter.jpg' }
 ];
 
 const CRC_TABLE = (() => {
