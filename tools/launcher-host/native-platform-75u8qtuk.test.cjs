@@ -105,7 +105,7 @@ function mockSdk(overrides) {
     name: 'Netflix', appId: 1, url: 'netflix://', storeType: 95,
     startMethod: '52', typeCode: '600002', rateInfo: ''
   });
-  assert.throws(() => p.launchApp(999), /not in the current native app list/);
+  assert.throws(() => p.launchApp(999), /Цього застосунку немає в списку телевізора/);
   p.stop();
 }
 
@@ -118,7 +118,7 @@ function mockSdk(overrides) {
   assert.deepEqual(m.calls.open[0], ['setting', 'settings']);
   p.changeSource('HDMI1');
   assert.deepEqual(m.calls.invoke[0], ['all-inputs', 'changeSourceTo', 'HDMI1', 'launcher']);
-  assert.throws(() => p.changeSource('HDMI9'), /not in the current native source list/);
+  assert.throws(() => p.changeSource('HDMI9'), /Цього входу немає в списку телевізора/);
   p.stop();
 }
 
@@ -147,7 +147,7 @@ function mockSdk(overrides) {
   const p = create(m.sdk, data => updates.push(data));
   p.start();
   assert.equal(updates[0].errors.length, 1);
-  assert.match(updates[0].errors[0], /Apps: service down/);
+  assert.match(updates[0].errors[0], /Застосунки: service down/);
   assert.equal(updates[0].sources.length, 1);
   assert.equal(updates[0].waiting, true);
   p.stop();
