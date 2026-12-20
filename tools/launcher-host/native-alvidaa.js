@@ -22,10 +22,12 @@
  */
 (function (root) {
   "use strict";
-  // Apps, inputs and settings rows, clean-home style: six square tiles fill
-  // the 1696px between the 112px margins (6*216 + 5*80 = 1696). Each row
-  // slides instead of paging.
+  // Apps, inputs and settings rows slide clean-home style instead of paging.
+  // Inputs and settings: six 216px tiles fill the 1696px between the 112px
+  // margins (6*216 + 5*80). Apps: eight 170px icons (8*170 + 7*48 = 1696).
   var ROW_TILE = 216, ROW_GAP = 80, ROW_PITCH = ROW_TILE + ROW_GAP, ROW_VISIBLE = 6;
+  var WIDE_ROW = { tile: ROW_TILE, gap: ROW_GAP, visible: ROW_VISIBLE, radius: 46 };
+  var APP_ROW = { tile: 170, gap: 48, visible: 8, radius: 36 };
   // Holding OK this long on an app or input opens the Move / Hide menu.
   var HOLD_MS = 650;
   // The overlay sits on an 8px grid (1792-wide panel, 7 columns, 56px padding
@@ -748,13 +750,16 @@
             { kind: "launcher", label: "\u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d", glyph: "\u2630", sub: "\u043d\u0430\u043b\u0430\u0448\u0442\u0443\u0432\u0430\u043d\u043d\u044f \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", accent: "#38bdf8" }
           ];
         },
-        // The first of the six tiles on screen; focus rides the third slot.
-        rowStart: function (count, index) {
-          if (count <= ROW_VISIBLE) return 0;
-          return Math.max(0, Math.min(index - 2, count - ROW_VISIBLE));
+        // The first tile on screen; focus rides the third slot.
+        rowStart: function (count, index, visible) {
+          var shown = visible || ROW_VISIBLE;
+          if (count <= shown) return 0;
+          return Math.max(0, Math.min(index - 2, count - shown));
         },
         dockStart: function () { return this.rowStart(this.dockItems().length, this.dock); },
-        appStart: function () { return this.rowStart(this.appItems().length, this.app); },
+        appStart: function () {
+          return this.rowStart(this.appItems().length, this.app, APP_ROW.visible);
+        },
         // Items whose id is in `order` come first, in that order; the rest keep
         // their current order. Used for the apps row (alvidaa_app_order, which
         // the overlay ignores) and for the live order while a row is moving.
@@ -2536,33 +2541,35 @@
           glass.transform = "none";
           return h("div", { attrs: attrs, style: box(x, y, ROW_TILE, ROW_TILE, glass) }, children);
         }
-        // One clean-home style row: six square tiles on a track that slides
-        // with translateX, a name under each tile, tiles outside the six-wide
+        // One clean-home style row: square tiles on a track that slides with
+        // translateX, a name under each tile, tiles outside the visible
         // window dimmed, and one focus ring that slides along the track.
         // `y` is the top of the tiles. tile(i, focused) returns
-        // { key, attrs, visual, label, onClick }.
-        function slidingRow(name, y, count, focusIdx, focusOn, startIdx, lifted, tile) {
+        // { key, attrs, visual, label, onClick }. geo defaults to WIDE_ROW.
+        function slidingRow(name, y, count, focusIdx, focusOn, startIdx, lifted, tile, geo) {
+          var g = geo || WIDE_ROW;
+          var T = g.tile, G = g.gap, P = g.tile + g.gap;
           var track = [];
           for (var ti = 0; ti < count; ti++) {
             var tFocused = focusOn && focusIdx === ti;
             var t = tile(ti, tFocused);
-            var inView = ti >= startIdx && ti < startIdx + ROW_VISIBLE;
+            var inView = ti >= startIdx && ti < startIdx + g.visible;
             track.push(h("div", {
               key: t.key,
               attrs: t.attrs,
-              style: box(ti * ROW_PITCH, 0, ROW_TILE, ROW_TILE + 56, {
+              style: box(ti * P, 0, T, T + 56, {
                 opacity: inView ? "1" : "0.35",
                 transform: tFocused && lifted ? "translateY(" + s(-14) + ")" : "none",
                 transition: reduceMotion ? "none" : "opacity 220ms ease-out, transform 180ms ease-out"
               }),
               on: { click: t.onClick }
             }, [
-              h("div", { style: box(0, 0, ROW_TILE, ROW_TILE, {
+              h("div", { style: box(0, 0, T, T, {
                 transform: tFocused ? "scale(1.09)" : "scale(1)",
                 transformOrigin: "50% 50%",
                 transition: reduceMotion ? "none" : "transform 180ms ease-out"
               }) }, [t.visual]),
-              h("div", { style: box(-ROW_GAP / 2, ROW_TILE + 18, ROW_PITCH, 34, {
+              h("div", { style: box(-G / 2, T + 18, P, 34, {
                 fontSize: 24, lineHeight: 34, textAlign: "center",
                 fontWeight: tFocused ? "600" : "500",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
@@ -2575,12 +2582,14 @@
             track.push(h("div", {
               key: name + "-ring",
               attrs: { "aria-hidden": "true", "data-row-ring": name },
-              style: box(-16, -16, ROW_TILE + 32, ROW_TILE + 32, {
-                boxSizing: "border-box", borderRadius: 60, pointerEvents: "none",
-                border: s(3) + " solid " + (lifted ? "#38bdf8" : "rgba(255,255,255,0.92)"),
-                boxShadow: "0 0 " + s(24) + " rgba(255,255,255,0.28)",
+              // A spread shadow, not a border: Cobalt ignores border-box,
+              // which pushed a bordered ring 6px right and down.
+              style: box(-13, -13, T + 26, T + 26, {
+                borderRadius: g.radius + 11, pointerEvents: "none",
+                boxShadow: "0 0 0 " + s(3) + " " + (lifted ? "#38bdf8" : "rgba(255,255,255,0.92)") +
+                  ", 0 0 " + s(24) + " rgba(255,255,255,0.28)",
                 visibility: focusOn ? "visible" : "hidden",
-                transform: "translate(" + s(focusIdx * ROW_PITCH) + ", " + s(lifted ? -14 : 0) + ")",
+                transform: "translate(" + s(focusIdx * P) + ", " + s(lifted ? -14 : 0) + ")",
                 transition: reduceMotion ? "none" : "transform 220ms cubic-bezier(0.2,0.7,0.2,1)"
               })
             }));
@@ -2588,8 +2597,8 @@
           return h("div", { key: name + "-clip", style: box(0, y - 44, 1920, 330, { overflow: "hidden" }) }, [
             h("div", {
               key: name + "-track",
-              style: box(112, 44, Math.max(1, count) * ROW_PITCH, ROW_TILE + 56, {
-                transform: "translateX(" + s(-startIdx * ROW_PITCH) + ")",
+              style: box(112, 44, Math.max(1, count) * P, T + 56, {
+                transform: "translateX(" + s(-startIdx * P) + ")",
                 transition: reduceMotion ? "none" : "transform 220ms cubic-bezier(0.2,0.7,0.2,1)"
               })
             }, track)
@@ -2597,6 +2606,19 @@
         }
         // [custom] A small faux-glass capsule (pass #3) for the between-band
         // navigation cues: pill radius, translucent fill, inset highlight + lift.
+        // Cue arrows are two borders of a rotated square: the TV font has no
+        // up/down arrow glyphs and painted them as empty boxes.
+        function chevron(dir) {
+          var down = dir === "down";
+          return h("span", { attrs: { "aria-hidden": "true" }, style: {
+            display: "inline-block", width: s(9), height: s(9),
+            marginLeft: down ? s(12) : "0", marginRight: down ? "0" : s(12),
+            borderRight: s(2.5) + " solid rgba(226,232,240,0.9)",
+            borderBottom: s(2.5) + " solid rgba(226,232,240,0.9)",
+            transform: "rotate(" + (down ? 45 : -135) + "deg)",
+            position: "relative", top: down ? s(-4) : s(1)
+          } });
+        }
         function cueCapsule(children) {
           return h("div", { style: {
             display: "inline-block", padding: s(9) + " " + s(24),
@@ -2956,8 +2978,8 @@
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
-            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  APPS"
+            chevron("up"),
+            "APPS"
           ])
         ]));
         // [custom] and this cue points DOWN to the system band (Settings & Launcher).
@@ -2966,8 +2988,8 @@
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
-            "SETTINGS  ",
-            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
+            "SETTINGS",
+            chevron("down")
           ])
         ]));
 
@@ -2980,8 +3002,8 @@
           opacity: hudActive ? "0" : "1", transition: "opacity 160ms ease-out"
         }) }, [
           cueCapsule([
-            "INPUTS & SOURCES  ",
-            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2304"])
+            "INPUTS & SOURCES",
+            chevron("down")
           ])
         ]));
 
@@ -3022,17 +3044,17 @@
                 tabindex: vm.zone === "apps" && vm.app === ai ? "0" : "-1" },
               visual: item.icon ? h("div", {
                 attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
-                style: box(0, 0, ROW_TILE, ROW_TILE, {
-                  borderRadius: 46,
+                style: box(0, 0, APP_ROW.tile, APP_ROW.tile, {
+                  borderRadius: APP_ROW.radius,
                   backgroundImage: "url(" + JSON.stringify(item.icon) + ")",
                   backgroundSize: "contain", backgroundPosition: "center",
                   backgroundRepeat: "no-repeat"
                 })
-              }) : brandBadge(item.label, 0, 0, ROW_TILE, 46),
+              }) : brandBadge(item.label, 0, 0, APP_ROW.tile, APP_ROW.radius),
               label: item.label,
               onClick: function () { vm.zone = "apps"; vm.app = ai; vm.activate(); }
             };
-          }));
+          }, APP_ROW));
 
         // ---- system row (Settings & Launcher): the third / bottom band ------
         // [custom] split off the apps row; reached by stepping Down past inputs.
@@ -3042,8 +3064,8 @@
           textAlign: "center", pointerEvents: "none"
         }) }, [
           cueCapsule([
-            h("span", { style: { display: "inline-block", position: "relative", top: s(1) } }, ["\u2303"]),
-            "  INPUTS & SOURCES"
+            chevron("up"),
+            "INPUTS & SOURCES"
           ])
         ]));
         nodes.push(label(112, sysY + 648, 20, "SETTINGS", "rgba(214,223,238,0.82)", 600, {

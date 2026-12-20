@@ -2940,10 +2940,10 @@ function fireLastTimeout(f) {
   fn();
 }
 
-test('apps row: six bare icons on one sliding track instead of 5-card pages', () => {
+test('apps row: eight bare icons on one sliding track instead of 5-card pages', () => {
   const f = setup(), v = f.instance;
   v.start();
-  v._lastData.apps = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({ appId: String(n), appName: 'App ' + n }));
+  v._lastData.apps = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => ({ appId: String(n), appName: 'App ' + n }));
   v.readPrefs();
   v.zone = 'apps';
   v.app = 0;
@@ -2951,19 +2951,25 @@ test('apps row: six bare icons on one sliding track instead of 5-card pages', ()
   let flat = draw();
   const tiles = () => flat.filter(n => n.data && typeof n.data.key === 'string' && /^app-/.test(n.data.key));
   const track = () => flat.find(n => n.data && n.data.key === 'apps-track');
-  assert.equal(tiles().length, 9, 'every app is on the track, so the slide has neighbours');
-  assert.equal(tiles().filter(t => t.data.style.opacity === '1').length, 6, 'six on screen');
+  assert.equal(tiles().length, 11, 'every app is on the track, so the slide has neighbours');
+  assert.equal(tiles().filter(t => t.data.style.opacity === '1').length, 8, 'eight on screen');
   assert.equal(track().data.style.transform, 'translateX(0px)');
-  v.app = 8;
+  v.app = 10;
   flat = draw();
   assert.equal(v.appStart(), 3);
-  assert.equal(track().data.style.transform, 'translateX(-888px)', 'slides three 296px steps');
+  assert.equal(track().data.style.transform, 'translateX(-654px)', 'slides three 218px steps');
   const visible = tiles().filter(t => t.data.style.opacity === '1');
-  assert.deepEqual([...visible].map(t => t.data.attrs['aria-label']), ['App 4', 'App 5', 'App 6', 'App 7', 'App 8', 'App 9']);
-  const last = visible[5];
-  assert.equal(112 + px(last.data.style.left) - 888 + px(last.data.style.width), 1808, 'last tile ends on the right margin');
+  assert.deepEqual([...visible].map(t => t.data.attrs['aria-label']),
+    ['App 4', 'App 5', 'App 6', 'App 7', 'App 8', 'App 9', 'App 10', 'App 11']);
+  const last = visible[7];
+  assert.equal(px(last.data.style.width), 170);
+  assert.equal(112 + px(last.data.style.left) - 654 + px(last.data.style.width), 1808, 'last tile ends on the right margin');
   const ring = flat.find(n => n.data && n.data.key === 'apps-ring');
-  assert.equal(ring.data.style.transform, 'translate(2368px, 0px)', 'one ring slides to the focused tile');
+  assert.equal(ring.data.style.transform, 'translate(2180px, 0px)', 'one ring slides to the focused tile');
+  assert.equal(ring.data.style.border, undefined, 'the ring is a spread shadow, not a border');
+  assert.match(ring.data.style.boxShadow, /^0 0 0 3px /);
+  assert.equal(ring.data.style.left, '-13px');
+  assert.equal(ring.data.style.width, '196px', 'centred on the tile: 170 + 2 * 13');
   v.stop();
 });
 
