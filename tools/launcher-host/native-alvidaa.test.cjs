@@ -3440,6 +3440,43 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
   v.stop();
 });
 
+test('snow: back from an app, every layer falls again at once instead of after a whole loop', () => {
+  const f = setup({ storage: { alvidaa_snow: 'true' } }), v = f.instance;
+  const listeners = {};
+  f.root.document.addEventListener = (name, fn) => { listeners[name] = fn; };
+  f.root.document.removeEventListener = (name, fn) => { if (listeners[name] === fn) delete listeners[name]; };
+  f.root.AlvidaaNativeSnow = require('./snow-art.cjs').bundle();
+  v.start();
+  const flat = flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  const layer = flat.find(n => n.data && n.data.attrs && n.data.attrs['data-snow']);
+  const el = { style: {}, offsetHeight: 0 };
+  layer.data.hook.insert({ elm: el });
+  const fall = el.style.transform;
+  assert.match(fall, /^translateY\(\d+px\)$/);
+
+  v.stop(); // an app opens
+  assert.equal(listeners.visibilitychange, undefined, 'no listener while stopped');
+  f.timeouts.get(el._snowTimer)(); // the loop ticks while the app is open
+  assert.equal(el.style.transform, 'translateY(0px)', 'idle: parked at the top, no transition');
+  const parked = el._snowTimer;
+
+  v.start(); // Home again
+  assert.equal(el.style.transform, fall, 'falling again straight away');
+  assert.equal(f.timeouts.has(parked), false, 'the idle tick is replaced, not doubled');
+
+  el.style.transform = 'translateY(0px)';
+  f.root.document.hidden = true;
+  listeners.visibilitychange();
+  assert.equal(el.style.transform, 'translateY(0px)', 'hidden: left alone');
+  f.root.document.hidden = false;
+  listeners.visibilitychange();
+  assert.equal(el.style.transform, fall, 'shown again: restarted');
+
+  layer.data.hook.destroy({ elm: el });
+  assert.equal(v._snowEls.length, 0, 'a removed layer is forgotten');
+  v.stop();
+});
+
 test('reduce motion: honoured from the OS, ignored when the engine matches any query (Cobalt)', () => {
   const f = setup(), v = f.instance;
   f.store.set('alvidaa_snow', 'true');

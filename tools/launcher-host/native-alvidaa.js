@@ -114,7 +114,8 @@
     { key: "snow", tile: 540, ms: 13500 }
   ];
 
-  function snowNodes(h, scale, isRunning) {
+  // live: the vm's list of mounted snow layers, so kickSnow can restart them.
+  function snowNodes(h, scale, isRunning, live) {
     var art = root.AlvidaaNativeSnow;
     if (!art || typeof art !== "object") return [];
     return SNOW_LAYERS.filter(function (layer) {
@@ -125,8 +126,15 @@
         key: layer.key,
         attrs: { "data-snow": layer.key, "aria-hidden": "true" },
         hook: {
-          insert: function (vnode) { fallLoop(vnode.elm, tile, layer.ms, isRunning); },
-          destroy: function (vnode) { clearTimeout(vnode.elm && vnode.elm._snowTimer); }
+          insert: function (vnode) {
+            live.push(vnode.elm);
+            fallLoop(vnode.elm, tile, layer.ms, isRunning);
+          },
+          destroy: function (vnode) {
+            clearTimeout(vnode.elm && vnode.elm._snowTimer);
+            var at = live.indexOf(vnode.elm);
+            if (at >= 0) live.splice(at, 1);
+          }
         },
         style: {
           position: "absolute", left: "0", top: -tile + "px",
@@ -155,6 +163,7 @@
       }
       el._snowTimer = setTimeout(step, ms);
     }
+    el._snowStep = step;
     step();
   }
 
@@ -514,6 +523,11 @@
           this.readPrefs();
           if (this._running) return;
           this._running = true;
+          this.kickSnow();
+          if (!this._onVisible && root.document && typeof root.document.addEventListener === "function") {
+            this._onVisible = this.kickSnowIfVisible.bind(this);
+            root.document.addEventListener("visibilitychange", this._onVisible);
+          }
           if (!this._bootSwitchInitialized) {
             this._bootSwitchInitialized = true;
             this._bootSwitchPending = true;
@@ -621,8 +635,24 @@
           }
           root.AlvidaaNativeActive = this;
         },
+        // While an app is open a snow loop idles at the top of its tile, and
+        // after Home returns it would wait out a whole fall (up to 13.5 s) for
+        // its next tick, which reads as frozen. Restart every layer now.
+        kickSnowIfVisible: function () {
+          if (!root.document.hidden) this.kickSnow();
+        },
+        kickSnow: function () {
+          (this._snowEls || []).forEach(function (el) {
+            clearTimeout(el._snowTimer);
+            if (el._snowStep) el._snowStep();
+          });
+        },
         stop: function () {
           this._running = false;
+          if (this._onVisible && root.document && typeof root.document.removeEventListener === "function") {
+            root.document.removeEventListener("visibilitychange", this._onVisible);
+          }
+          this._onVisible = null;
           this._payloadReceived = false;
           this._appsResolved = false;
           this.syncNativeVideo();
@@ -2488,6 +2518,7 @@
         var scale = (this.width || 1920) / 1920;
         var reduceMotion = this.reduceMotion();
         function snowRunning() { return Boolean(vm._running); }
+        var snowEls = vm._snowEls || (vm._snowEls = []);
         var days = ["\u041d\u0435\u0434\u0456\u043b\u044f", "\u041f\u043e\u043d\u0435\u0434\u0456\u043b\u043e\u043a", "\u0412\u0456\u0432\u0442\u043e\u0440\u043e\u043a", "\u0421\u0435\u0440\u0435\u0434\u0430", "\u0427\u0435\u0442\u0432\u0435\u0440", "\u041f\u2019\u044f\u0442\u043d\u0438\u0446\u044f", "\u0421\u0443\u0431\u043e\u0442\u0430"];
         // Month names in the genitive case, the form that follows a day number.
         var months = ["\u0421\u0456\u0447\u043d\u044f", "\u041b\u044e\u0442\u043e\u0433\u043e", "\u0411\u0435\u0440\u0435\u0437\u043d\u044f", "\u041a\u0432\u0456\u0442\u043d\u044f", "\u0422\u0440\u0430\u0432\u043d\u044f", "\u0427\u0435\u0440\u0432\u043d\u044f", "\u041b\u0438\u043f\u043d\u044f",
@@ -2600,7 +2631,7 @@
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               pointerEvents: "none", backgroundColor: "rgba(6,8,12,0.58)"
             } })
-          ].concat(this.showSnow() ? snowNodes(h, scale, snowRunning) : []).concat([
+          ].concat(this.showSnow() ? snowNodes(h, scale, snowRunning, snowEls) : []).concat([
             h("div", { style: box(driftX, 376 + driftY, 1920, null, {
               textAlign: "center", fontSize: 220, lineHeight: 228,
               fontWeight: "300", letterSpacing: s(-4)
@@ -3433,7 +3464,7 @@
               transition: "opacity 350ms ease-out, background-color 350ms ease-out"
             }
           })];
-        })()).concat(this.showSnow() ? snowNodes(h, scale, snowRunning) : []).concat([
+        })()).concat(this.showSnow() ? snowNodes(h, scale, snowRunning, snowEls) : []).concat([
           stage,
           headerBar,
           (function () {
