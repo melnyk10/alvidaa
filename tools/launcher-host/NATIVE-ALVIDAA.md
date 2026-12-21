@@ -233,6 +233,9 @@ draws it on the same glass as the input tiles. An app with no file keeps the
 TV's icon. The folder is git-ignored, since brand logos
 are not ours to publish; a fresh checkout builds with the TV's icons only.
 
+App labels drop a store tagline after `": "`, so "Spotify: Music & Podcast"
+shows as "Spotify". Hidden-app lists and groups still match the full name.
+
 Otherwise app records are checked in order for `img`, `presetImg`, `icon`, `appIcon`,
 `icon_local_url`, `iconLocalUrl`, `localIcon`, `httpIcon` and `icon_web_url`.
 A `data:image…iconDownload<url>` trampoline is unwrapped first, because some

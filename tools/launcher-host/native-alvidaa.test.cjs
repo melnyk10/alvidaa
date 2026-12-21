@@ -3372,6 +3372,20 @@ test('reduce motion: honoured from the OS, ignored when the engine matches any q
   v.stop();
 });
 
+test('app labels drop a store tagline after ": ", matching still uses the full name', () => {
+  const f = setup(), v = f.instance;
+  v.start();
+  const app = v.appItems().find(i => i.kind === 'app');
+  const full = app.app.appName;
+  app.app.appName = 'Spotify: Music & Podcast';
+  const item = v.appItems().find(i => i.app === app.app);
+  assert.equal(item.label, 'Spotify');
+  app.app.appName = 'Re:Play';
+  assert.equal(v.appItems().find(i => i.app === app.app).label, 'Re:Play', 'only ": " with a space cuts');
+  app.app.appName = full;
+  v.stop();
+});
+
 test('apps row: an owner-supplied icon sits on the input glass, other apps keep the TV icon', () => {
   const f = setup(), v = f.instance;
   v.start();

@@ -172,7 +172,7 @@ function fixtureApps() {
     ['2', 'YouTube', fixtureTilePng('#c4302b')],
     ['3', 'Prime Video', fixtureTilePng('#17689c')],
     ['4', 'Disney+', fixtureTilePng('#113ccf')],
-    ['5', 'Spotify', fixtureTilePng('#1db954')],
+    ['5', 'Spotify: Music & Podcast', fixtureTilePng('#1db954')],
     ['6', 'Plex', fixtureTilePng('#e5a00d')]
   ];
   const bare = ['Twitch', 'Steam', 'Discord', 'Vimeo', 'Tubi', 'Pluto TV',

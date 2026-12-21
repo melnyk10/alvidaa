@@ -287,6 +287,14 @@
         sdk.storage.set(key, JSON.stringify(val));
       } catch (_) {}
     }
+    // Store listings name some apps with a tagline ("Spotify: Music &
+    // Podcast"); show only the part before ": ". Display only: hidden lists
+    // and groups still match the full name the TV reports.
+    function appLabel(name) {
+      var full = String(name || "");
+      var cut = full.indexOf(": ");
+      return cut > 0 ? full.slice(0, cut).trim() : full;
+    }
     function isTruthy(val) {
       return val === true || val === "true" || val === 1 || val === "1";
     }
@@ -811,7 +819,7 @@
               kind: "app",
               appId: app.appId,
               app: app,
-              label: app.appName,
+              label: appLabel(app.appName),
               icon: custom || this.appIcon(app),
               glass: !!custom,
               glyph: "\u25A6",
@@ -1596,9 +1604,9 @@
               var visible = vm.appVisible(app);
               rows.push({
                 kind: "app", app: app,
-                label: app.appName,
+                label: appLabel(app.appName),
                 value: visible ? "\u043f\u043e\u043a\u0430\u0437\u0430\u043d\u043e" : "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e",
-                speak: app.appName + ", " + (visible ? "shown" : "hidden")
+                speak: appLabel(app.appName) + ", " + (visible ? "shown" : "hidden")
               });
             });
             var appOrder = this.prefs && this.prefs.appOrder;
@@ -1730,11 +1738,11 @@
               var visible = vm.appVisible(app);
               rows.push({
                 kind: "group-member", appId: aid,
-                label: app.appName,
+                label: appLabel(app.appName),
                 value: member ? "\u0443 \u0433\u0440\u0443\u043f\u0456" : "\u043d\u0435 \u0432 \u0433\u0440\u0443\u043f\u0456",
                 sub: visible ? "OK: \u0434\u043e\u0434\u0430\u0442\u0438 \u0447\u0438 \u043f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u00b7 \u0441\u043f\u0456\u043b\u044c\u043d\u0438\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u0434\u0456\u0441\u0442\u0430\u0454\u0442\u044c\u0441\u044f \u0432\u0438\u0449\u0456\u0439 \u0433\u0440\u0443\u043f\u0456"
                   : "\u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u0438\u0439 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u00b7 \u0433\u0440\u0443\u043f\u0430 \u043d\u0435 \u0432\u043f\u043b\u0438\u0432\u0430\u0454 \u043d\u0430 \u0432\u0438\u0434\u0438\u043c\u0456\u0441\u0442\u044c",
-                speak: app.appName + ", " + (member ? "member" : "not a member")
+                speak: appLabel(app.appName) + ", " + (member ? "member" : "not a member")
               });
             });
             for (var mi = 0; mi < mGroup.apps.length; mi++) {
@@ -2245,7 +2253,7 @@
           var vm = this, app = this.overlayList()[this.overlayIndex];
           if (!app) return;
           this.cancelIdle();
-          this.showToast("\u0412\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u043c\u043e " + (app.appName || "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a") + "\u2026");
+          this.showToast("\u0412\u0456\u0434\u043a\u0440\u0438\u0432\u0430\u0454\u043c\u043e " + (appLabel(app.appName) || "\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a") + "\u2026");
           this.recordLaunch(app.appId);
           this.run(function () { return vm._platform.launchApp(app.appId); });
           this.closeOverlay();
@@ -2265,7 +2273,7 @@
             label = menuChoice && menuChoice.speak;
           } else if (this.overlay) {
             var app = this.overlayList()[this.overlayIndex];
-            label = app && app.appName;
+            label = app && appLabel(app.appName);
           } else if (this.zone === "dock") {
             var input = this.dockItems()[this.dock];
             label = input && this.sourceName(input);
@@ -2803,7 +2811,7 @@
           } else {
             cell.push(brandBadge(app.appName, iconX, 16, ICON, 20));
           }
-          var name = String(app.appName || "");
+          var name = appLabel(app.appName);
           if (name.length > 20) name = name.slice(0, 19) + "\u2026";
           cell.push(h("div", { style: box(12, 104, cellW - 24, 30, {
             fontSize: 20, lineHeight: 30, textAlign: "center",
@@ -2812,7 +2820,7 @@
             color: selected ? "#ffffff" : "#9fb0c9"
           }) }, [name]));
           return h("div", {
-            attrs: { role: "button", "aria-label": String(app.appName || ""), tabindex: selected ? "0" : "-1" },
+            attrs: { role: "button", "aria-label": appLabel(app.appName), tabindex: selected ? "0" : "-1" },
             style: box(x, y, cellW, tileH, {
               borderRadius: 24,
               backgroundColor: selected ? "rgba(38,48,70,0.95)" : "rgba(20,26,38,0.74)",
@@ -3449,7 +3457,7 @@
             h("div", { style: box(pad + 20, 24, panelW - 2 * pad - 430, 36, {
               fontSize: 30, lineHeight: 36, fontWeight: "600", color: "#f8fafc",
               letterSpacing: s(-0.4), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
-            }) }, [focusedApp ? String(focusedApp.appName || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418") : "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
+            }) }, [focusedApp ? (appLabel(focusedApp.appName) || "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418") : "\u0417\u0410\u0421\u0422\u041e\u0421\u0423\u041d\u041a\u0418"]),
             h("div", { style: box(pad + 20, 66, panelW - 2 * pad - 430, 30, {
               lineHeight: 30, whiteSpace: "nowrap", overflow: "hidden"
             }) }, metaChildren),
