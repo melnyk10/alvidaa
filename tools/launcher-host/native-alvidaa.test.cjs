@@ -3107,11 +3107,51 @@ test('long OK on an input: Move writes the input order, Hide writes the hidden i
   v.keyDown(k.ENTER);
   fireLastTimeout(f);
   v.keyUp(k.ENTER); // release
+  v.handleKey(k.DOWN); // Rename
   v.handleKey(k.DOWN); // Hide from Home
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_hidden_inputs'), JSON.stringify(['HDMI2']));
   assert.deepEqual(ids(), ['HDMI3', '0']);
   assert.match(v.toast, /PlayStation 5 приховано/);
+  v.stop();
+});
+
+test('long OK on an input: Rename opens the name editor and returns to Home', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  v.zone = 'dock';
+  v.dock = 1;
+  const openRename = () => {
+    v.keyDown(k.ENTER);
+    v.keyDown(k.ENTER);
+    fireLastTimeout(f);
+    v.keyUp(k.ENTER); // release
+    v.handleKey(k.DOWN); // Rename
+    v.handleKey(k.ENTER);
+  };
+  openRename();
+  assert.equal(v.settings, true);
+  assert.equal(v.settingsPage, 'name');
+  assert.equal(String(v.nameSourceId), 'HDMI2');
+  v.nameDraft = 'Ігрова';
+  v.commitNameDraft();
+  assert.equal(f.store.get('alvidaa_custom_names'), JSON.stringify({ HDMI2: 'Ігрова' }));
+  assert.equal(v.settings, false, 'saving goes back to Home');
+  assert.equal(v.zone, 'dock');
+  assert.equal(v.sourceName(v.dockItems()[1]), 'Ігрова');
+
+  openRename();
+  assert.equal(v.nameDraft, 'Ігрова', 'the editor starts from the current custom name');
+  v.handleKey(k.BACK);
+  assert.equal(v.settings, false, 'Back also goes back to Home');
+  assert.equal(f.store.get('alvidaa_custom_names'), JSON.stringify({ HDMI2: 'Ігрова' }), 'Back keeps the name');
+
+  v.openLauncherSettings();
+  v.settingsPage = 'inputs';
+  v.openNameEditor(v.dockItems()[1]);
+  v.handleKey(k.BACK);
+  assert.equal(v.settings, true, 'from Settings > Inputs, Back still returns to that page');
+  assert.equal(v.settingsPage, 'inputs');
   v.stop();
 });
 
@@ -3125,6 +3165,7 @@ test('long OK: the last input cannot be hidden, and the Settings row has no menu
   v.keyDown(k.ENTER);
   fireLastTimeout(f);
   v.keyUp(k.ENTER); // release
+  v.handleKey(k.DOWN);
   v.handleKey(k.DOWN);
   v.handleKey(k.ENTER);
   assert.equal(v.dockItems().length, 1, 'the only input stays');
@@ -3287,7 +3328,7 @@ test('long OK: an app the TV marks removable gets Delete, which asks first with 
   v.zone = 'dock';
   v.dock = 0;
   hold();
-  assert.deepEqual(choices(), ['move', 'hide'], 'inputs never get Delete');
+  assert.deepEqual(choices(), ['move', 'rename', 'hide'], 'inputs get Rename, never Delete');
   v.handleKey(k.BACK);
   v.stop();
 });

@@ -946,9 +946,12 @@
             ];
           }
           var out = [
-            { id: "move", label: "\u041f\u0435\u0440\u0435\u043c\u0456\u0441\u0442\u0438\u0442\u0438", speak: "Move" },
-            { id: "hide", label: "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", speak: "Hide from Home" }
+            { id: "move", label: "\u041f\u0435\u0440\u0435\u043c\u0456\u0441\u0442\u0438\u0442\u0438", speak: "Move" }
           ];
+          if (menu.zone === "dock") out.push({ id: "rename", label: "\u041f\u0435\u0440\u0435\u0439\u043c\u0435\u043d\u0443\u0432\u0430\u0442\u0438", speak: "Rename" });
+          out = out.concat([
+            { id: "hide", label: "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u0437 \u0433\u043e\u043b\u043e\u0432\u043d\u043e\u0433\u043e \u0435\u043a\u0440\u0430\u043d\u0430", speak: "Hide from Home" }
+          ]);
           var platform = this._platform;
           if (menu.zone === "apps" && platform && typeof platform.canRemoveApp === "function" &&
               typeof platform.removeApp === "function" && platform.canRemoveApp(menu.id)) {
@@ -995,6 +998,14 @@
               if (String(this.sources[i].sourceId) === menu.id) { input = this.sources[i]; break; }
             }
             if (!input) return;
+            if (choice.id === "rename") {
+              // The same editor and alvidaa_custom_names as Settings > Inputs;
+              // saving or Back returns to Home, not to the settings page.
+              this.openLauncherSettings();
+              this.openNameEditor(input);
+              this._nameFromHome = true;
+              return;
+            }
             this.toggleInputVisible(input); // refuses to hide the last input
             if (!this.inputVisible(input)) {
               this.showToast(menu.label + " \u043f\u0440\u0438\u0445\u043e\u0432\u0430\u043d\u043e \u00b7 \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0437\u043d\u043e\u0432\u0443: \u0413\u043e\u043b\u043e\u0432\u043d\u0438\u0439 \u0435\u043a\u0440\u0430\u043d \u203a \u0412\u0445\u043e\u0434\u0438", 4000);
@@ -1532,6 +1543,7 @@
         closeOverlay: function () { this.overlay = false; },
         openLauncherSettings: function () {
           this.settings = true;
+          this._nameFromHome = false;
           this.settingsPage = "root";
           this.settingsIndex = 0;
           this.nameDraft = "";
@@ -1543,6 +1555,7 @@
         },
         closeSettings: function () {
           this.settings = false;
+          this._nameFromHome = false;
           this.settingsPage = "root";
           this.settingsIndex = 0;
           this.nameDraft = "";
@@ -1993,6 +2006,7 @@
           this.nameIndex = 0;
         },
         closeNameEditor: function () {
+          if (this._nameFromHome) { this._nameFromHome = false; this.closeSettings(); return; }
           var mode = this.nameMode || "input";
           var retIdx = this.nameReturnIndex || 0;
           this.settingsPage = mode === "create-group" ? "groups" :
@@ -2057,6 +2071,7 @@
           this.nameMode = "input";
           this.nameReturnIndex = 0;
           this.readPrefs();
+          if (this._nameFromHome) { this._nameFromHome = false; this.closeSettings(); }
         },
         toggleGroupMember: function (appId) {
           if (appId == null) return;

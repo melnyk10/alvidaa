@@ -393,6 +393,8 @@ overlay. `announce()` speaks the focused row (or keyboard cell) for TTS.
   with a `custom` marker when `alvidaa_custom_names` holds an entry. OK opens
   the name editor; a `Reset name` row appears under each renamed input and
   clears that key, so undoing a rename does not mean retyping the vendor name.
+  Long-OK on an input tile offers the same editor as `Rename`; saving or Back
+  from there returns to Home instead of this page.
 - **Name editor** — an on-screen keyboard: `A`–`Z` and `0`–`9` as a six-column
   grid, then `SPACE`, `BACKSPACE`, `CLEAR`, `DONE`. Arrows move, OK presses,
   the draft is capped at 24 characters and rendered with a caret. `DONE` writes
