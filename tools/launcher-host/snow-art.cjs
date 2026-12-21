@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* Snow tiles for the falling-snow layers, baked as PNG data URIs.
+/* The snow tile for the falling-snow layer, baked as a PNG data URI.
  *
  * The flakes have to be an image. Cobalt paints a gradient background as one
  * rectangle over the whole box and ignores background-size, -position and
@@ -8,22 +8,45 @@
  * tiled radial-gradient pattern draws its flakes once, in the top-left
  * corner. url() backgrounds do repeat (VisitAbsoluteURL).
  *
- * Each tile is drawn at twice its 1080p size so a 4K UI stays sharp. Flake
- * x/y are fractions of the tile, r is the solid radius in 1080p px; the edge
- * fades over FADE px. Flakes near an edge wrap, so the repeat has no seam.
+ * The tile is drawn at twice its 1080p size so a 4K UI stays sharp. Flake
+ * x/y are fractions of the tile, r is the solid radius in 1080p px, a the
+ * opacity; the edge fades over FADE px. Flakes near an edge wrap, so the
+ * repeat has no seam. Small faint flakes and a few large bright ones stand
+ * in for depth, since one layer cannot fall at several speeds.
  */
 const zlib = require('node:zlib');
 
 const SCALE = 2;
 const FADE = 1.5;
-const LAYERS = {
-  'snow-far': { tile: 180, alpha: 0.45,
-    flakes: [[0.12, 0.20, 1.5], [0.55, 0.08, 1.2], [0.83, 0.47, 1.6], [0.31, 0.66, 1.3], [0.68, 0.88, 1.5], [0.05, 0.93, 1.2]] },
-  'snow-mid': { tile: 280, alpha: 0.65,
-    flakes: [[0.22, 0.14, 2.4], [0.74, 0.31, 2.0], [0.46, 0.58, 2.6], [0.09, 0.79, 2.2], [0.90, 0.90, 2.0]] },
-  'snow-near': { tile: 420, alpha: 0.85,
-    flakes: [[0.35, 0.25, 3.8], [0.80, 0.62, 3.2], [0.15, 0.85, 4.2]] }
-};
+const TILE = 540;
+
+// Fixed seed, so every build bakes the same tile.
+function scatter() {
+  let seed = 0x5eed;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const flakes = [];
+  // [count, smallest r, largest r, opacity], far to near.
+  for (const [count, r0, r1, a] of [[36, 1.2, 1.6, 0.45], [14, 2.0, 2.6, 0.65], [5, 3.2, 4.2, 0.85]]) {
+    for (let placed = 0; placed < count;) {
+      const x = rand(), y = rand(), r = r0 + rand() * (r1 - r0);
+      // Keep flakes 24px apart (wrapping), so none merge into a blob.
+      const clear = flakes.every(([fx, fy]) => {
+        const dx = Math.min(Math.abs(fx - x), 1 - Math.abs(fx - x)) * TILE;
+        const dy = Math.min(Math.abs(fy - y), 1 - Math.abs(fy - y)) * TILE;
+        return Math.hypot(dx, dy) >= 24;
+      });
+      if (clear) { flakes.push([+x.toFixed(4), +y.toFixed(4), +r.toFixed(2), a]); placed++; }
+    }
+  }
+  return flakes;
+}
+
+const LAYERS = { snow: { tile: TILE, flakes: scatter() } };
 
 function chunk(type, data) {
   const head = Buffer.alloc(8);
@@ -56,7 +79,7 @@ function encodePng(width, height, rgba) {
 function tilePng(layer) {
   const size = layer.tile * SCALE;
   const rgba = Buffer.alloc(size * size * 4);
-  for (const [fx, fy, r] of layer.flakes) {
+  for (const [fx, fy, r, alpha] of layer.flakes) {
     const cx = fx * size, cy = fy * size;
     const solid = r * SCALE, edge = (r + FADE) * SCALE;
     for (const ox of [-size, 0, size]) {
@@ -67,7 +90,7 @@ function tilePng(layer) {
           for (let x = x0; x <= x1; x++) {
             const d = Math.hypot(x + 0.5 - (cx + ox), y + 0.5 - (cy + oy));
             const cover = d <= solid ? 1 : Math.max(0, (edge - d) / (edge - solid));
-            const a = Math.round(cover * layer.alpha * 255);
+            const a = Math.round(cover * alpha * 255);
             const i = (y * size + x) * 4;
             if (a > rgba[i + 3]) {
               rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
@@ -81,7 +104,7 @@ function tilePng(layer) {
   return encodePng(size, size, rgba);
 }
 
-// { 'snow-far': dataUri, ... }, keyed like the component's layers.
+// { snow: dataUri }, keyed like the component's layers.
 function bundle() {
   const out = {};
   for (const [key, layer] of Object.entries(LAYERS)) {

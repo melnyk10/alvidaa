@@ -99,19 +99,19 @@
     try { var p = el.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
   }
 
-  // Snow over the backdrop. No global CSS means no @keyframes, so each layer
+  // Snow over the backdrop. No global CSS means no @keyframes, so the layer
   // is a repeating PNG tile of flakes (snow-art.cjs, baked at build time:
   // Cobalt paints a gradient background once and never tiles it) moved by an
   // inline transform transition, the mechanism the focus zoom already relies
   // on on the TV. A loop moves the layer down exactly one tile, then jumps
   // back to the start; the pattern repeats per tile, so the jump is
-  // invisible. One tile keeps each layer only a tile taller than the screen,
-  // which matters for GPU memory on the TV. tile is in 1080p px and must
-  // match snow-art.cjs.
+  // invisible. One tile keeps the layer only a tile taller than the screen,
+  // which matters for GPU memory on the TV. It is a single layer because
+  // Cobalt redraws the whole screen every frame while the snow falls, and
+  // each extra full-screen layer slowed every other animation on the TV.
+  // tile is in 1080p px and must match snow-art.cjs.
   var SNOW_LAYERS = [
-    { key: "snow-far", tile: 180, ms: 10000 },
-    { key: "snow-mid", tile: 280, ms: 9000 },
-    { key: "snow-near", tile: 420, ms: 6000 }
+    { key: "snow", tile: 540, ms: 13500 }
   ];
 
   function snowNodes(h, scale, isRunning) {
@@ -3267,7 +3267,9 @@
           position: "absolute", left: "0", top: "0", width: "100%",
           height: 3240 * scale + "px",
           transform: "translateY(" + panY + "px)",
-          transition: reduceMotion ? "none" : "transform 350ms ease-out"
+          // Instant on purpose: a pan moves a stage three screens tall,
+          // which the TV draws unevenly.
+          transition: "none"
         } }, nodes);
 
         var wallpaper = this.activeWallpaper();

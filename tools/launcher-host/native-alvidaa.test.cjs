@@ -3324,7 +3324,7 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
   v.handleKey(k.ENTER);
   assert.equal(f.store.get('alvidaa_snow'), 'true');
   v.settings = false;
-  assert.equal(snowOf(draw()).length, 3, 'three snow layers over the backdrop');
+  assert.equal(snowOf(draw()).length, 1, 'one snow layer over the backdrop: each layer costs a full-screen redraw on the TV');
 
   const layer = snowOf(draw())[0];
   // Cobalt never tiles a gradient background, so the flakes are a repeating PNG.

@@ -25,25 +25,26 @@ function decode(png) {
   return { width, height, alpha };
 }
 
-test('each layer is a valid RGBA PNG at twice its 1080p tile, flakes solid at their alpha', () => {
+test('the layer is a valid RGBA PNG at twice its 1080p tile, flakes solid at their alpha', () => {
   const uris = snowArt.bundle();
-  assert.deepEqual(Object.keys(uris), ['snow-far', 'snow-mid', 'snow-near']);
+  assert.deepEqual(Object.keys(uris), ['snow']);
+  assert.equal(snowArt.LAYERS.snow.flakes.length, 55);
   for (const [key, layer] of Object.entries(snowArt.LAYERS)) {
     assert.match(uris[key], /^data:image\/png;base64,/);
     const img = decode(Buffer.from(uris[key].split(',')[1], 'base64'));
     const size = layer.tile * snowArt.SCALE;
     assert.equal(img.width, size, key);
     assert.equal(img.height, size, key);
-    for (const [fx, fy] of layer.flakes) {
-      assert.equal(img.alpha(Math.floor(fx * size), Math.floor(fy * size)), Math.round(layer.alpha * 255),
+    for (const [fx, fy, , alpha] of layer.flakes) {
+      assert.equal(img.alpha(Math.floor(fx * size), Math.floor(fy * size)), Math.round(alpha * 255),
         key + ' flake centre');
     }
-    assert.ok(uris[key].length < 8000, key + ' stays a few KB');
+    assert.ok(uris[key].length < 32000, key + ' stays under ~24 KB');
   }
 });
 
 test('a flake on the edge wraps to the far side, so the repeat has no seam', () => {
-  const img = decode(snowArt.tilePng({ tile: 20, alpha: 1, flakes: [[0, 0.5, 2]] }));
+  const img = decode(snowArt.tilePng({ tile: 20, flakes: [[0, 0.5, 2, 1]] }));
   assert.ok(img.alpha(0, 20) > 0, 'left edge');
   assert.ok(img.alpha(39, 20) > 0, 'the same flake continues on the right edge');
   assert.equal(img.alpha(20, 20), 0, 'the middle stays clear');
