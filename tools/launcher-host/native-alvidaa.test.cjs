@@ -2210,6 +2210,49 @@ test('raster hardware & door PNGs paint via backgroundImage and refuse SVG', () 
   v.stop();
 });
 
+test('input and door symbols draw full-tile on the glass; inputs without one keep the render', () => {
+  const f = setup(), v = f.instance;
+  const table = {
+    rules: [], icons: {}, fallback: 'box',
+    pngRules: [['(playstation)', 'ps5'], ['(steam|\\bpc\\b)', 'pc'], ['(fire tv)', 'fire-tv']],
+    pngs: { ps5: 'data:image/png;base64,PS5', pc: 'data:image/png;base64,PC',
+      'fire-tv': 'data:image/png;base64,FIRE', hdmi: 'data:image/png;base64,HDMI' },
+    pngFallback: 'hdmi',
+    doors: { settings: 'data:image/png;base64,SETDOOR', launcher: 'data:image/png;base64,LDOOR' },
+    symbolRules: [['steam', 'steam']],
+    symbols: { ps5: 'data:image/png;base64,PS5SYM', hdmi: 'data:image/png;base64,HDMISYM',
+      steam: 'data:image/png;base64,STEAMSYM', pc: 'data:image/svg+xml;base64,BAD' },
+    doorSymbols: { settings: 'data:image/png;base64,SETSYM' }
+  };
+  f.root.AlvidaaNativeDeviceArt = table;
+  v.start();
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI1' }, 'PlayStation 5'), 'data:image/png;base64,PS5SYM');
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI2' }, 'Steam Machine'), 'data:image/png;base64,STEAMSYM');
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI3' }, 'Fire TV Stick'), '', 'no symbol: keep the render');
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI4' }, 'HDMI4'), 'data:image/png;base64,HDMISYM', 'fallback symbol');
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI5' }, 'Mini PC'), '', 'SVG is refused like any raster slot');
+  delete table.symbols.steam;
+  assert.equal(v.deviceSymbolForInput({ name: 'HDMI2' }, 'Steam Machine'), '',
+    'without the private Steam mark it falls through to the PC rule, which has no usable symbol');
+  assert.equal(v.deviceArtPngForInput({ name: 'HDMI2' }, 'Steam Machine'), 'data:image/png;base64,PC', 'so the PC render shows');
+  assert.equal(v.doorSymbol('settings'), 'data:image/png;base64,SETSYM');
+  assert.equal(v.doorSymbol('launcher'), '');
+
+  const draw = () => flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  const attr = (n, k) => n.data && n.data.attrs && n.data.attrs[k];
+  const syms = draw().filter(n => attr(n, 'data-device-art') === 'symbol');
+  assert.ok(syms.length > 0, 'the dock draws symbols');
+  for (const n of syms) {
+    assert.equal(n.data.style.width, '170px');
+    assert.equal(n.data.style.height, '170px');
+  }
+  v.zone = 'system';
+  const doors = draw().filter(n => attr(n, 'data-door-art'));
+  assert.deepEqual(doors.map(n => [attr(n, 'data-door-art'), Boolean(attr(n, 'data-door-symbol'))]),
+    [['settings', true], ['launcher', false]], 'Settings gets its symbol, the launcher door keeps its art');
+  v.stop();
+});
+
 test('view 2 pages horizontally so 5 favorites + 3 doors never clip past 1920px', () => {
   const f = setup({ storage: { alvidaa_favorites: ['1', '2', '3', '4', '5'] } }), v = f.instance;
   v.start();

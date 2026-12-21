@@ -84,6 +84,24 @@ test('dataUriFor produces a base64 SVG data URI that round-trips, coloured, scri
   assert.equal(dataUriFor(''), null, 'an empty name has no URI, like artForName');
 });
 
+test('input symbols: the committed set is baked as 340px PNGs, brand marks only when present', () => {
+  const { bundle, SYMBOL_DIR } = require('./device-art.cjs');
+  const b = bundle();
+  const committed = ['tv', 'hdmi', 'xbox', 'pc', 'usb', 'disc', 'audio', 'av', 'screen-share'];
+  for (const id of committed) {
+    const buf = Buffer.from(String(b.symbols[id]).split(',')[1] || '', 'base64');
+    assert.equal(buf.readUInt32BE(0), 0x89504e47, id + ' is a PNG');
+    assert.equal(buf.readUInt32BE(16), 340, id + ' width');
+    assert.equal(buf.readUInt32BE(20), 340, id + ' height');
+  }
+  assert.deepEqual(Object.keys(b.doorSymbols).sort(), ['launcher', 'settings']);
+  assert.deepEqual(b.symbolRules, [['steam', 'steam']]);
+  const brands = path.join(SYMBOL_DIR, 'brands');
+  for (const id of ['ps5', 'switch', 'steam', 'fire-tv', 'apple-tv']) {
+    assert.equal(Boolean(b.symbols[id]), fs.existsSync(path.join(brands, id + '.png')), id + ' follows the private folder');
+  }
+});
+
 test('raster hardware & door PNG assets exist, are valid PNGs, and map living-room names', () => {
   const { pngForName, bundle, PNG_DIR, DOORS } = require('./device-art.cjs');
   const pngs = fs.readdirSync(PNG_DIR).filter(f => f.endsWith('.png'));

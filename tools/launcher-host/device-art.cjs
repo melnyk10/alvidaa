@@ -54,6 +54,18 @@ const VISUAL_RULES = [
   [/(\btv\b|television|antenna|cable|satellite|tuner|channels|monitor|display)/, 'tv']
 ];
 const PNG_FALLBACK = 'hdmi';
+
+// Clear white symbols on transparent, 340x340 (twice the 170px tile), drawn
+// on the input glass in place of a hardware render or door art, keyed like
+// the PNG assets and door files. Brand marks live in brands/, which is
+// git-ignored because the repo is public; an asset without a symbol keeps
+// its render. Redraw from source.html in either folder.
+const SYMBOL_DIR = path.join(ART_DIR, '..', 'input-symbols');
+// Matched before VISUAL_RULES, and only when that symbol exists: a Steam
+// Machine shows the Steam mark, or else the PC render as before.
+const SYMBOL_RULES = [
+  [/steam/, 'steam']
+];
 const DOORS = {
   apps: 'door-apps',
   settings: 'door-settings',
@@ -78,6 +90,17 @@ function pngDataUri(name) {
     PNG_CACHE.set(name, 'data:image/png;base64,' + fs.readFileSync(file).toString('base64'));
   }
   return PNG_CACHE.get(name);
+}
+
+function symbolDataUri(name) {
+  for (const dir of [path.join(SYMBOL_DIR, 'brands'), SYMBOL_DIR]) {
+    const file = path.join(dir, name + '.png');
+    if (!fs.existsSync(file)) continue;
+    const buf = fs.readFileSync(file);
+    if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error(file + ': not a PNG');
+    return 'data:image/png;base64,' + buf.toString('base64');
+  }
+  return null;
 }
 
 // The matched raster PNG asset for a reported input name, or null for empty.
@@ -136,6 +159,16 @@ function bundle() {
     const uri = pngDataUri(file);
     if (uri) doors[key] = uri;
   }
+  const symbols = {};
+  for (const asset of new Set(SYMBOL_RULES.map(rule => rule[1]).concat([...pngNames]))) {
+    const uri = symbolDataUri(asset);
+    if (uri) symbols[asset] = uri;
+  }
+  const doorSymbols = {};
+  for (const [key, file] of Object.entries(DOORS)) {
+    const uri = symbolDataUri(file);
+    if (uri) doorSymbols[key] = uri;
+  }
   return {
     rules: RULES.map(rule => [rule[0].source, rule[1]]),
     icons,
@@ -143,11 +176,15 @@ function bundle() {
     pngRules: VISUAL_RULES.map(rule => [rule[0].source, rule[1]]),
     pngs,
     pngFallback: PNG_FALLBACK,
-    doors
+    doors,
+    symbolRules: SYMBOL_RULES.map(rule => [rule[0].source, rule[1]]),
+    symbols,
+    doorSymbols
   };
 }
 
 module.exports = {
   artForName, dataUriFor, pngForName, bundle,
-  RULES, FALLBACK, VISUAL_RULES, PNG_FALLBACK, DOORS, ART_DIR, PNG_DIR
+  RULES, FALLBACK, VISUAL_RULES, PNG_FALLBACK, DOORS, ART_DIR, PNG_DIR,
+  SYMBOL_RULES, SYMBOL_DIR
 };

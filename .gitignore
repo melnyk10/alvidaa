@@ -62,3 +62,5 @@ tvroot*.out
 
 # owner-supplied app icons: brand logos, never published (app-icons.cjs)
 tools/launcher-host/app-icons/
+# brand marks for the input symbols, never published (device-art.cjs)
+tools/launcher-host/input-symbols/brands/

@@ -233,6 +233,16 @@ draws it on the same glass as the input tiles. An app with no file keeps the
 TV's icon. The folder is git-ignored, since brand logos
 are not ours to publish; a fresh checkout builds with the TV's icons only.
 
+Inputs and the Settings row use the same style. `device-art.cjs` bakes the
+PNGs in `input-symbols/` (TV, HDMI, gamepad, PC, USB, disc, audio, AV, screen
+share, and the Settings and Home-settings doors) into
+`self.AlvidaaNativeDeviceArt.symbols` and `.doorSymbols`, keyed like the
+hardware renders. Brand marks (PlayStation, Switch, Steam, Fire TV, Apple TV)
+sit in `input-symbols/brands/`, which is git-ignored for the same reason.
+A Steam Machine gets the Steam mark only when that file is baked; otherwise it
+matches the PC rule. An input or door without a symbol keeps its 3D render.
+Redraw any symbol from `source.html` in its folder.
+
 App labels drop a store tagline after `": "`, so "Spotify: Music & Podcast"
 shows as "Spotify". Hidden-app lists and groups still match the full name.
 

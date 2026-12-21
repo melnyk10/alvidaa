@@ -1219,6 +1219,41 @@
           if (!asset) asset = table.pngFallback || "";
           return asset ? allowedRaster(table.pngs[asset]) : "";
         },
+        // An owner symbol (input-symbols/, baked by device-art.cjs) for the
+        // input, or "" to keep the hardware render. Same candidates and order
+        // as deviceArtPngForInput; a symbol-only rule (Steam) counts only when
+        // its symbol was baked.
+        deviceSymbolForInput: function (input, displayLabel) {
+          var table = root.AlvidaaNativeDeviceArt;
+          var symbols = table && table.symbols;
+          if (!symbols || typeof symbols !== "object") return "";
+          var candidates = [displayLabel || this.sourceName(input)];
+          if (input && typeof input === "object") {
+            candidates.push(input.deviceName, input.displayname2,
+              input.displayname, input.displayName, input.rename, input.name);
+          }
+          var symbolRules = table.symbolRules || [];
+          for (var i = 0; i < candidates.length; i++) {
+            var label = text(candidates[i]).toLowerCase();
+            if (!label) continue;
+            for (var j = 0; j < symbolRules.length; j++) {
+              var pattern = null;
+              try { pattern = new RegExp(symbolRules[j][0], "i"); } catch (_) { pattern = null; }
+              if (pattern && pattern.test(label) && symbols[symbolRules[j][1]]) {
+                return allowedRaster(symbols[symbolRules[j][1]]);
+              }
+            }
+            var asset = this.deviceArtPngMatch(label);
+            if (asset) return symbols[asset] ? allowedRaster(symbols[asset]) : "";
+          }
+          var fallback = table.pngFallback;
+          return fallback && symbols[fallback] ? allowedRaster(symbols[fallback]) : "";
+        },
+        doorSymbol: function (kind) {
+          var table = root.AlvidaaNativeDeviceArt;
+          if (!table || !table.doorSymbols || typeof table.doorSymbols !== "object") return "";
+          return allowedRaster(table.doorSymbols[kind]);
+        },
         doorArtPng: function (kind) {
           var table = root.AlvidaaNativeDeviceArt;
           if (!table || !table.doors || typeof table.doors !== "object") return "";
@@ -3108,9 +3143,21 @@
                 borderRadius: 3, backgroundColor: focused ? "rgba(148,163,184,0.52)" : "rgba(148,163,184,0.22)"
               }) }));
             }
-            var pngUri = vm.deviceArtPngForInput(input, fullName);
-            var shapeName = pngUri ? "" : vm.deviceArtName(fullName);
-            tile = tile.concat(inputArt(pngUri, shapeName, text(input.glyph), focused, false));
+            var symbolUri = vm.deviceSymbolForInput(input, fullName);
+            if (symbolUri) {
+              tile.push(h("div", {
+                attrs: { "data-device-art": "symbol" },
+                style: box(0, 0, ROW_TILE, ROW_TILE, {
+                  backgroundImage: "url(" + JSON.stringify(symbolUri) + ")",
+                  backgroundSize: "contain", backgroundPosition: "center",
+                  backgroundRepeat: "no-repeat"
+                })
+              }));
+            } else {
+              var pngUri = vm.deviceArtPngForInput(input, fullName);
+              var shapeName = pngUri ? "" : vm.deviceArtName(fullName);
+              tile = tile.concat(inputArt(pngUri, shapeName, text(input.glyph), focused, false));
+            }
             if (focused) {
               tile.push(h("div", { style: box((ROW_TILE - 44) / 2, ROW_TILE - 16, 44, 3, {
                 borderRadius: 2,
@@ -3262,8 +3309,16 @@
         nodes.push(slidingRow("system", sysY + 690, sysItems.length, this.sys, this.zone === "system",
           this.rowStart(sysItems.length, this.sys), false, function (si, sFocused) {
             var sItem = sysItems[si];
-            var sDoorPng = vm.doorArtPng(sItem.kind);
-            var art = sDoorPng ? h("div", {
+            var sDoorSymbol = vm.doorSymbol(sItem.kind);
+            var sDoorPng = sDoorSymbol ? "" : vm.doorArtPng(sItem.kind);
+            var art = sDoorSymbol ? h("div", {
+              attrs: { "data-door-art": sItem.kind, "data-door-symbol": "true" },
+              style: box(0, 0, ROW_TILE, ROW_TILE, {
+                backgroundImage: "url(" + JSON.stringify(sDoorSymbol) + ")",
+                backgroundSize: "contain", backgroundPosition: "center",
+                backgroundRepeat: "no-repeat"
+              })
+            }) : sDoorPng ? h("div", {
               attrs: { "data-door-art": sItem.kind },
               style: box(12, 24, ROW_TILE - 24, ROW_TILE - 48, {
                 backgroundImage: "url(" + JSON.stringify(sDoorPng) + ")",

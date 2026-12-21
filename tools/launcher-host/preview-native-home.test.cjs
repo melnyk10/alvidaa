@@ -93,8 +93,8 @@ test('renderSnapshot converts the tree into DOM-shaped objects', () => {
 test('device art paints as PNG backgroundImage with zero SVG elements (findings 13 section 8)', () => {
   const f = load();
   const flat = f.flat();
-  const pngTiles = flat.filter(n => n.attributes && n.attributes['data-device-art'] === 'png');
-  assert.equal(pngTiles.length, 6, 'all six fixture inputs carry PNG hardware assets on the sliding dock');
+  const pngTiles = flat.filter(n => n.attributes && /^(png|symbol)$/.test(n.attributes['data-device-art'] || ''));
+  assert.equal(pngTiles.length, 6, 'all six fixture inputs carry a PNG symbol or hardware render on the sliding dock');
   for (const tile of pngTiles) {
     assert.match(tile.style.backgroundImage, /^url\("data:image\/png;base64,/);
   }
@@ -281,7 +281,7 @@ test('--out writes one self-contained file with the banner and the fixture', () 
     assert.ok(html.includes('function elementFrom('), 'the h→element converter is embedded for the live redraw');
     // The server-side snapshot is real markup, so the page renders even with JS off.
     assert.match(html, /<div id="alvidaa-native" style="position: absolute;/);
-    assert.ok(html.includes('data-device-art="png"'), 'rendered raster hardware assets are in the static markup');
+    assert.match(html, /data-device-art="(png|symbol)"/, 'rendered raster input art is in the static markup');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
