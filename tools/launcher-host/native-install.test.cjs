@@ -725,7 +725,7 @@ test('device art: --no-device-art builds without silhouettes, config art unaffec
   let seen = 'not called';
   const builder = stubBuildForWiring(t, (a, b, c, options) => { seen = options; });
   install('alvidaa', { ssh: tv.ssh, sleep: () => {}, model: '50a51huv',
-    builder, noDeviceArt: true });
+    builder, noDeviceArt: true, noAppIcons: true });
   assert.deepEqual(seen, { inputArt: { hdmi2: '/var/local/alvidaa/launcher/ps5-bg.png' } });
 });
 
@@ -925,4 +925,20 @@ test('app colours: install bakes the map into the builder; absent flag stays sil
       'it says so on the note line: ' + logs.join(' | '));
   } finally { console.log = originalLog; }
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('app icons: the private pack reaches the build unless --no-app-icons', t => {
+  const appIcons = require('./app-icons.cjs');
+  const tv = watcherFixture(t, ART_CFG);
+  let seen = 'not called';
+  const builder = stubBuildForWiring(t, (a, b, c, options) => { seen = options; });
+  install('alvidaa', { ssh: tv.ssh, sleep: () => {}, model: '50a51huv', builder });
+  assert.deepEqual(seen.appIcons, appIcons.bundle() || undefined,
+    'whatever app-icons/ holds on this machine, and nothing when it is empty');
+  const tvOff = watcherFixture(t, ART_CFG);
+  let seenOff = 'not called';
+  const builderOff = stubBuildForWiring(t, (a, b, c, options) => { seenOff = options; });
+  install('alvidaa', { ssh: tvOff.ssh, sleep: () => {}, model: '50a51huv', builder: builderOff, noAppIcons: true });
+  assert.equal(seenOff.appIcons, undefined);
+  assert.equal(parse(['node', 'native-install.cjs', 'install', 'alvidaa', '--no-app-icons']).opts.noAppIcons, true);
 });

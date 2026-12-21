@@ -29,6 +29,10 @@ function build(stockFile, output, expect = STOCK_HASH, options) {
   if (deviceArt && typeof deviceArt === 'object' && deviceArt.icons) {
     art += '\nself.AlvidaaNativeDeviceArt=' + JSON.stringify(deviceArt) + ';';
   }
+  const appIcons = options && options.appIcons;
+  if (appIcons && typeof appIcons === 'object' && appIcons.icons) {
+    art += '\nself.AlvidaaNativeAppIcons=' + JSON.stringify(appIcons) + ';';
+  }
   const appColours = options && options.appColours;
   if (appColours && typeof appColours === 'object' && Object.keys(appColours).length) {
     art += '\nself.AlvidaaNativeAppColours=' + JSON.stringify(appColours) + ';';

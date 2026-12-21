@@ -39,6 +39,10 @@ function build(stockFile, output, expect, options) {
   // Per-app tint (issue #56): dominant colours extracted host-side from the
   // allowlisted icons (app-colours.cjs), keyed by icon basename. Absent when
   // the pipeline had no icons, and the component keeps the plain wash.
+  const appIcons = options && options.appIcons;
+  if (appIcons && typeof appIcons === 'object' && appIcons.icons) {
+    art += '\nself.AlvidaaNativeAppIcons=' + JSON.stringify(appIcons) + ';';
+  }
   const appColours = options && options.appColours;
   if (appColours && typeof appColours === 'object' && Object.keys(appColours).length > 0) {
     art += '\nself.AlvidaaNativeAppColours=' + JSON.stringify(appColours) + ';';

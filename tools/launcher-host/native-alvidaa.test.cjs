@@ -3292,6 +3292,23 @@ test('long OK: an app the TV marks removable gets Delete, which asks first with 
   v.stop();
 });
 
+test('an owner-supplied app icon wins over the TV one, matched by name', () => {
+  const f = setup(), v = f.instance;
+  const tvIcon = 'var/local/storeAppIcon/netflix.png';
+  assert.equal(v.appIcon({ appName: 'Netflix', img: tvIcon }), 'file:///hisenseUI/' + tvIcon);
+  f.root.AlvidaaNativeAppIcons = {
+    rules: [['netflix', 'netflix'], ['^(tv\\s*|web\\s*)?browser$', 'browser']],
+    icons: { netflix: 'data:image/png;base64,TkVU', browser: 'data:image/png;base64,QlJX' }
+  };
+  assert.equal(v.appIcon({ appName: 'Netflix', img: tvIcon }), 'data:image/png;base64,TkVU');
+  assert.equal(v.appIcon({ appName: 'TV Browser' }), 'data:image/png;base64,QlJX');
+  assert.equal(v.appIcon({ appName: 'Kodi', img: 'var/local/storeAppIcon/kodi.png' }),
+    'file:///hisenseUI/var/local/storeAppIcon/kodi.png');
+  f.root.AlvidaaNativeAppIcons = { rules: [['netflix', 'netflix']], icons: { netflix: 'https://evil.example/n.png' } };
+  assert.equal(v.appIcon({ appName: 'Netflix', img: tvIcon }), 'file:///hisenseUI/' + tvIcon,
+    'a baked value outside the allowlist is ignored');
+});
+
 test('snow: off by default, the settings row toggles it, and each loop falls one tile', () => {
   const f = setup(), v = f.instance, k = KEYS;
   v.start();
@@ -3328,5 +3345,38 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
   v.readPrefs();
   f.root.AlvidaaReduceMotion = true;
   assert.equal(snowOf(draw()).length, 0, 'Reduce Motion hides the snow');
+  v.stop();
+});
+
+test('apps row: an owner-supplied icon sits on the input glass, other apps keep the TV icon', () => {
+  const f = setup(), v = f.instance;
+  v.start();
+  f.root.AlvidaaNativeAppIcons = { rules: [['netflix', 'netflix']], icons: { netflix: 'data:image/png;base64,TkVU' } };
+  v._lastData.apps = [
+    { appId: 'n', appName: 'Netflix', img: 'var/local/storeAppIcon/netflix.png' },
+    { appId: 'k', appName: 'Kodi', img: 'var/local/storeAppIcon/kodi.png' }
+  ];
+  v.readPrefs();
+  v.zone = 'apps';
+  const visualOf = (key) => {
+    const tree = f.component.render.call(v, (tag, data, children) => ({ tag, data, children }));
+    const tile = flatten(tree).find(n => n.data && n.data.key === key);
+    return tile.children[0].children[0];
+  };
+  v.app = 0;
+  let netflix = visualOf('app-n');
+  assert.equal(netflix.data.style.backgroundColor, 'rgba(40,52,72,0.94)', 'focused: the focused input glass');
+  assert.match(netflix.data.style.border, /^1px solid rgba\(255,255,255,0\.55\)$/);
+  const symbol = netflix.children[0];
+  assert.equal(symbol.data.attrs['data-favorite-icon'], 'true');
+  assert.equal(symbol.data.style.backgroundImage, 'url("data:image/png;base64,TkVU")');
+  assert.equal(symbol.data.style.backgroundSize, 'contain');
+  v.app = 1;
+  netflix = visualOf('app-n');
+  assert.equal(netflix.data.style.backgroundColor, 'rgba(16,21,32,0.72)', 'unfocused: the resting input glass');
+  const kodi = visualOf('app-k');
+  assert.equal(kodi.data.attrs['data-favorite-icon'], 'true');
+  assert.equal(kodi.data.style.backgroundImage, 'url("file:///hisenseUI/var/local/storeAppIcon/kodi.png")');
+  assert.equal(kodi.data.style.backgroundColor, undefined, 'the TV icon is full bleed, no glass');
   v.stop();
 });

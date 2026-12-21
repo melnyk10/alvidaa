@@ -751,7 +751,23 @@
         cleanDisplayName: function (raw) {
           return String(raw || "").replace(/[\u25b6\u25ba\u25b8]+$/g, "").trim() || String(raw || "");
         },
+        // An owner-supplied icon (app-icons.cjs, baked at build time) wins
+        // over the TV's own, matched by the app name.
+        customAppIcon: function (name) {
+          var table = root.AlvidaaNativeAppIcons;
+          var label = text(name).toLowerCase();
+          if (!table || !table.icons || !label) return "";
+          var rules = table.rules || [];
+          for (var i = 0; i < rules.length; i++) {
+            var pattern = null;
+            try { pattern = new RegExp(rules[i][0], "i"); } catch (_) { pattern = null; }
+            if (pattern && pattern.test(label)) return allowedIcon(table.icons[rules[i][1]]);
+          }
+          return "";
+        },
         appIcon: function (app) {
+          var custom = this.customAppIcon(app.appName);
+          if (custom) return custom;
           var candidates = [app.img, app.presetImg, app.icon, app.appIcon,
             app.icon_local_url, app.iconLocalUrl, app.localIcon,
             app.httpIcon, app.icon_web_url];
@@ -793,12 +809,14 @@
           var apps = this.orderBy(this.apps || [], order, "appId");
           for (var i = 0; i < apps.length; i++) {
             var app = apps[i];
+            var custom = this.customAppIcon(app.appName);
             items.push({
               kind: "app",
               appId: app.appId,
               app: app,
               label: app.appName,
-              icon: this.appIcon(app),
+              icon: custom || this.appIcon(app),
+              glass: !!custom,
               glyph: "\u25A6",
               sub: ""
             });
@@ -3159,13 +3177,23 @@
 
         // Apps row, clean-home style: bare icons that fill their rounded tile.
         nodes.push(slidingRow("apps", rowY + 690, appItems.length, this.app, this.zone === "apps",
-          appStartIdx, this.moving && this.moveZone === "apps", function (ai) {
+          appStartIdx, this.moving && this.moveZone === "apps", function (ai, focused) {
             var item = appItems[ai];
+            // An owner-supplied icon is a clear symbol, drawn on the same glass
+            // as the input tiles; the TV's own icons are full-bleed squares.
+            var visual = item.glass ? glassTile(0, 0, focused, [h("div", {
+              attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
+              style: box(0, 0, ROW_TILE, ROW_TILE, {
+                backgroundImage: "url(" + JSON.stringify(item.icon) + ")",
+                backgroundSize: "contain", backgroundPosition: "center",
+                backgroundRepeat: "no-repeat"
+              })
+            })]) : null;
             return {
               key: "app-" + item.appId,
               attrs: { role: "button", "aria-label": item.label,
                 tabindex: vm.zone === "apps" && vm.app === ai ? "0" : "-1" },
-              visual: item.icon ? h("div", {
+              visual: visual || (item.icon ? h("div", {
                 attrs: { "data-favorite-icon": "true", "aria-label": item.label || "" },
                 style: box(0, 0, ROW_TILE, ROW_TILE, {
                   borderRadius: ROW.radius,
@@ -3173,7 +3201,7 @@
                   backgroundSize: "contain", backgroundPosition: "center",
                   backgroundRepeat: "no-repeat"
                 })
-              }) : brandBadge(item.label, 0, 0, ROW_TILE, ROW.radius),
+              }) : brandBadge(item.label, 0, 0, ROW_TILE, ROW.radius)),
               label: item.label,
               onClick: function () { vm.zone = "apps"; vm.app = ai; vm.activate(); }
             };

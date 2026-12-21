@@ -4,7 +4,7 @@
  *
  *   node native-install.cjs list
  *   node native-install.cjs install <variant> --model <id> --host <ip> [--force] [--no-watcher]
- *       [--no-input-art] [--input-art <file.json>] [--no-device-art]
+ *       [--no-input-art] [--input-art <file.json>] [--no-device-art] [--no-app-icons]
  *       [--video-wallpaper <url>]
  *   node native-install.cjs rollback --model <id> --host <ip> [--no-watcher]
  *   node native-install.cjs status   --model <id> --host <ip>
@@ -35,6 +35,8 @@
  *   - inputs with no configured backdrop get a device-class silhouette from
  *     device-art.cjs keyed by the name the TV reports; --no-device-art skips
  *     that matcher. Owner art always wins; a refused URL is never masked.
+ *   - apps get the private icon pack from app-icons/ (app-icons.cjs) when it
+ *     holds any PNGs; --no-app-icons builds with the TV's own icons only.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -685,6 +687,8 @@ function install(id, opts) {
   const buildOptions = {};
   if (art.map && Object.keys(art.map).length) buildOptions.inputArt = art.map;
   if (deviceArt) buildOptions.deviceArt = deviceArt;
+  const appIcons = opts.noAppIcons ? null : require('./app-icons.cjs').bundle();
+  if (appIcons) buildOptions.appIcons = appIcons;
   if (appColours.map && Object.keys(appColours.map).length) buildOptions.appColours = appColours.map;
   if (opts.videoWallpaper) buildOptions.videoWallpaper = opts.videoWallpaper;
   const candidate = builder.build(localStock, out, m.stock_sha256,
@@ -693,6 +697,7 @@ function install(id, opts) {
     console.log('device art: ' + Object.keys(deviceArt.icons).length + ' silhouettes, ' +
       deviceArt.rules.length + ' name rules');
   }
+  if (appIcons) console.log('app icons: ' + Object.keys(appIcons.icons).join(', '));
   console.log('built ' + v.name + ': ' + Buffer.byteLength(candidate) + ' bytes, sha256 ' + hash(candidate));
 
   // Before the first byte lands on the TV: refuse a forbidden path, then capture
@@ -810,7 +815,7 @@ function parse(argv) {
   const command = args.shift();
   const positional = [];
   const opts = { port: 2222, key: path.join(REPO, 'server/keys/tv_root_ed25519'), dryRun: false, force: false,
-    noWatcher: false, noInputArt: false, inputArtFile: null, noDeviceArt: false,
+    noWatcher: false, noInputArt: false, inputArtFile: null, noDeviceArt: false, noAppIcons: false,
     appColoursFile: null, videoWallpaper: null,
     noRecord: false, noVerify: false, noDrift: false, help: false };
   for (let i = 0; i < args.length; i++) {
@@ -823,6 +828,7 @@ function parse(argv) {
     else if (arg === '--no-watcher') opts.noWatcher = true;
     else if (arg === '--no-input-art') opts.noInputArt = true;
     else if (arg === '--no-device-art') opts.noDeviceArt = true;
+    else if (arg === '--no-app-icons') opts.noAppIcons = true;
     else if (arg === '--no-record') opts.noRecord = true;
     else if (arg === '--no-verify') opts.noVerify = true;
     else if (arg === '--no-drift') opts.noDrift = true;

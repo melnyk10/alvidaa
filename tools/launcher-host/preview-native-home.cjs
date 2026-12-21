@@ -46,6 +46,7 @@ const vm = require('node:vm');
 const zlib = require('node:zlib');
 
 const deviceArt = require('./device-art.cjs');
+const appIcons = require('./app-icons.cjs');
 const wallpaper = require('./wallpaper.cjs');
 
 const HERE = __dirname;
@@ -182,6 +183,14 @@ function fixtureApps() {
   for (let i = 0; i < bare.length; i++) {
     apps.push({ appId: String(100 + i), appName: bare[i] });
   }
+  // The owner's TV order leads the row, under the names the TV reports.
+  const lead = ['2', '6', '100', '1', '5', '117', '118', '103', '104', '105'];
+  const tvNames = { '117': 'Media', '118': 'TV Browser', '103': 'UFC', '104': 'Apple TV', '105': 'App Store' };
+  for (const app of apps) if (tvNames[app.appId]) app.appName = tvNames[app.appId];
+  apps.sort((a, b) => {
+    const ia = lead.indexOf(a.appId), ib = lead.indexOf(b.appId);
+    return (ia < 0 ? lead.length : ia) - (ib < 0 ? lead.length : ib);
+  });
   // The entries the component filters: browser home, stock home, blank names.
   apps.push({ appId: 'vidaa-home', appName: 'Old browser home' });
   apps.push({ appId: '206', appName: 'Stock Home' });
@@ -214,11 +223,11 @@ function fixtureStorage() {
     // customNames outrank the reported device names in sourceName(), and this
     // fixture's device names are the living-room contract the dock must show.
     // Two hidden apps so the settings apps-page carries both row values —
-    // Twitch sorts early enough to be inside the panel's first page (Search
+    // Steam sorts early enough to be inside the panel's first page (Search
     // pages out of view, and is hidden anyway as the far tail).
     alvidaa_auto_switch: 'true',
     alvidaa_idle_minutes: '5',
-    alvidaa_hidden_apps: JSON.stringify(['100', '129'])
+    alvidaa_hidden_apps: JSON.stringify(['101', '129'])
   };
 }
 
@@ -310,6 +319,7 @@ function loadFixtureComponent(options = {}) {
   };
   root._V_SDK_ = { vre: { SDK: () => sdk } };
   root.AlvidaaNativeDeviceArt = options.deviceArt || deviceArt.bundle();
+  root.AlvidaaNativeAppIcons = options.appIcons !== undefined ? options.appIcons : appIcons.bundle();
   if (options.wallpaper !== null) {
     root.AlvidaaNativeWallpaper = options.wallpaper || WALLPAPER_URI;
     if (!options.wallpaper) root.AlvidaaNativeWallpapers = WALLPAPER_BUNDLE;
@@ -438,6 +448,7 @@ function buildPage(options = {}) {
     'var STORAGE = ' + JSON.stringify(fixtureStorage()) + ';\n' +
     'var KEYS = ' + JSON.stringify(KEYS) + ';\n' +
     'var DEVICE_ART = ' + JSON.stringify(deviceArt.bundle()) + ';\n' +
+    'var APP_ICONS = ' + JSON.stringify(appIcons.bundle()) + ';\n' +
     'var WALLPAPER = ' + JSON.stringify(WALLPAPER_URI) + ';\n' +
     'var WALLPAPERS = ' + JSON.stringify(WALLPAPER_BUNDLE) + ';\n' +
     'var sdk = { key: { KEYMAP: KEYS },\n' +
@@ -446,6 +457,7 @@ function buildPage(options = {}) {
     '  router: { isCurrentPathEqualTo: function () { return true; } } };\n' +
     'window._V_SDK_ = { vre: { SDK: function () { return sdk; } } };\n' +
     'window.AlvidaaNativeDeviceArt = DEVICE_ART;\n' +
+    'window.AlvidaaNativeAppIcons = APP_ICONS;\n' +
     'window.AlvidaaNativeWallpaper = WALLPAPER;\n' +
     'window.AlvidaaNativeWallpapers = WALLPAPERS;\n' +
     (videoUri ? 'window.AlvidaaNativeVideoWallpaper = ' + JSON.stringify(videoUri) + ';\n' : '') +

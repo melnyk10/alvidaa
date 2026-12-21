@@ -29,7 +29,7 @@ test('the fixture loads the component exactly like the tests do', () => {
   const v = f.instance;
   assert.equal(f.calls.filter(c => c[0] === 'start').length, 1);
   // 39 fixture apps; the component filters browser home, stock home and the
-  // blank name, and the fixture hides two (Twitch early, Search in the tail —
+  // blank name, and the fixture hides two (Steam early, Search in the tail —
   // the settings apps-page then carries both row values) — 34 reach the dock
   // and the overlay.
   assert.equal(v.apps.length, 34);
@@ -81,7 +81,7 @@ test('renderSnapshot converts the tree into DOM-shaped objects', () => {
   const favIcon = flat.find(n => n.attributes && n.attributes['data-favorite-icon'] === 'true');
   assert.ok(favIcon, 'the favorite with an allowlisted icon renders via Cobalt-safe backgroundImage');
   assert.match(favIcon.style.backgroundImage, /^url\("data:image\/png;base64,/);
-  assert.equal(favIcon.attributes['aria-label'], 'Netflix');
+  assert.equal(favIcon.attributes['aria-label'], 'YouTube');
   assert.equal(flat.filter(n => n.tag === 'img').length, 0, 'zero <img> tags (Cobalt-safe)');
   const px = flat.find(n => typeof (n.style || {}).fontSize === 'string' && /px$/.test(n.style.fontSize));
   assert.ok(px, 'numeric style values resolve to px strings');

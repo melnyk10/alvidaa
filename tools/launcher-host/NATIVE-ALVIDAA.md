@@ -222,9 +222,18 @@ strictly pre-payload: after a payload that reports zero inputs the dock says
 `no inputs reported` instead, and a re-activated instance still holds its
 sources, so placeholders never replace real tiles.
 
-### Icons: local files, then the vendor host
+### Icons: owner-supplied, then local files, then the vendor host
 
-App records are checked in order for `img`, `presetImg`, `icon`, `appIcon`,
+An owner-supplied icon comes first. `app-icons.cjs` matches the app name
+the TV reports (Netflix, YouTube, Plex, Twitch, Spotify, UFC, Apple TV, and the TV's own
+Media, Browser and App Store) to a PNG in `app-icons/`, and the build bakes
+the files it finds as `self.AlvidaaNativeAppIcons`. Each file is a white
+symbol on a transparent 340x340 canvas, twice the 170px tile; the apps row
+draws it on the same glass as the input tiles. An app with no file keeps the
+TV's icon. The folder is git-ignored, since brand logos
+are not ours to publish; a fresh checkout builds with the TV's icons only.
+
+Otherwise app records are checked in order for `img`, `presetImg`, `icon`, `appIcon`,
 `icon_local_url`, `iconLocalUrl`, `localIcon`, `httpIcon` and `icon_web_url`.
 A `data:image…iconDownload<url>` trampoline is unwrapped first, because some
 builds wrap the URL that way.
