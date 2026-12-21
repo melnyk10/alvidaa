@@ -3356,6 +3356,22 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
   v.stop();
 });
 
+test('reduce motion: honoured from the OS, ignored when the engine matches any query (Cobalt)', () => {
+  const f = setup(), v = f.instance;
+  f.store.set('alvidaa_snow', 'true');
+  f.root.AlvidaaNativeSnow = require('./snow-art.cjs').bundle();
+  v.start();
+  f.root.matchMedia = () => ({ matches: true });
+  assert.equal(v.reduceMotion(), false, 'Cobalt matches every query, so it says nothing about motion');
+  assert.equal(v.showSnow(), true);
+  f.root.matchMedia = q => ({ matches: /reduce\)/.test(q) });
+  assert.equal(v.reduceMotion(), true, 'an engine that knows the feature and reports reduce');
+  assert.equal(v.showSnow(), false);
+  f.root.matchMedia = q => ({ matches: /no-preference/.test(q) });
+  assert.equal(v.reduceMotion(), false);
+  v.stop();
+});
+
 test('apps row: an owner-supplied icon sits on the input glass, other apps keep the TV icon', () => {
   const f = setup(), v = f.instance;
   v.start();

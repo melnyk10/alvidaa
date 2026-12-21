@@ -1464,10 +1464,15 @@
         // else fall back to the OS media query. When on, render() drops the
         // focus zoom and the band pan, and shows the still wallpaper, keeping
         // focus visible through the rim, brightness and shadow alone.
+        // Cobalt has no prefers-reduced-motion: it parses an unknown feature
+        // as a query that matches everything, so "reduce" alone would read as
+        // on. Only an engine that tells reduce from no-preference counts.
         reduceMotion: function () {
           if (typeof root.AlvidaaReduceMotion === "boolean") return root.AlvidaaReduceMotion;
           try {
-            return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+            if (!root.matchMedia) return false;
+            return root.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+              !root.matchMedia("(prefers-reduced-motion: no-preference)").matches;
           } catch (_) { return false; }
         },
         cycleWallpaper: function (dir) {
