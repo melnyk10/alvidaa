@@ -62,9 +62,11 @@ const PNG_FALLBACK = 'hdmi';
 // its render. Redraw from source.html in either folder.
 const SYMBOL_DIR = path.join(ART_DIR, '..', 'input-symbols');
 // Matched before VISUAL_RULES, and only when that symbol exists: a Steam
-// Machine shows the Steam mark, or else the PC render as before.
+// Machine shows the Steam mark and AirPlay its own mark, or else the PC and
+// Apple TV renders as before.
 const SYMBOL_RULES = [
-  [/steam/, 'steam']
+  [/steam/, 'steam'],
+  [/airplay/, 'airplay']
 ];
 const DOORS = {
   apps: 'door-apps',

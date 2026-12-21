@@ -95,9 +95,9 @@ test('input symbols: the committed set is baked as 340px PNGs, brand marks only 
     assert.equal(buf.readUInt32BE(20), 340, id + ' height');
   }
   assert.deepEqual(Object.keys(b.doorSymbols).sort(), ['launcher', 'settings']);
-  assert.deepEqual(b.symbolRules, [['steam', 'steam']]);
+  assert.deepEqual(b.symbolRules, [['steam', 'steam'], ['airplay', 'airplay']]);
   const brands = path.join(SYMBOL_DIR, 'brands');
-  for (const id of ['ps5', 'switch', 'steam', 'fire-tv', 'apple-tv']) {
+  for (const id of ['ps5', 'switch', 'steam', 'airplay', 'fire-tv', 'apple-tv']) {
     assert.equal(Boolean(b.symbols[id]), fs.existsSync(path.join(brands, id + '.png')), id + ' follows the private folder');
   }
 });

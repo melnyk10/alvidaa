@@ -237,10 +237,10 @@ Inputs and the Settings row use the same style. `device-art.cjs` bakes the
 PNGs in `input-symbols/` (TV, HDMI, gamepad, PC, USB, disc, audio, AV, screen
 share, and the Settings and Home-settings doors) into
 `self.AlvidaaNativeDeviceArt.symbols` and `.doorSymbols`, keyed like the
-hardware renders. Brand marks (PlayStation, Switch, Steam, Fire TV, Apple TV)
+hardware renders. Brand marks (PlayStation, Switch, Steam, AirPlay, Fire TV, Apple TV)
 sit in `input-symbols/brands/`, which is git-ignored for the same reason.
-A Steam Machine gets the Steam mark only when that file is baked; otherwise it
-matches the PC rule. An input or door without a symbol keeps its 3D render.
+A Steam Machine gets the Steam mark and an AirPlay input the AirPlay mark only
+when that file is baked; otherwise they match the PC and Apple TV rules. An input or door without a symbol keeps its 3D render.
 Redraw any symbol from `source.html` in its folder.
 
 App labels drop a store tagline after `": "`, so "Spotify: Music & Podcast"
