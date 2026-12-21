@@ -11,6 +11,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { hash } = require('./native-trial.cjs');
 const wallpaper = require('./wallpaper.cjs');
+const snowArt = require('./snow-art.cjs');
 const PARTS = ['native-platform.js', 'native-alvidaa.js', 'native-entry.js'];
 const MARKER = 'ALVIDAA_NATIVE_HOME_V1';
 
@@ -24,7 +25,8 @@ function build(stockFile, output, expect, options) {
   // self-contained offline file with live Backdrop switching in Home Settings.
   const wallBundle = wallpaper.bundle();
   let art = 'self.AlvidaaNativeWallpaper=' + JSON.stringify(wallpaper.dataUri()) + ';' +
-    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';';
+    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';' +
+    '\nself.AlvidaaNativeSnow=' + JSON.stringify(snowArt.bundle()) + ';';
   const inputArt = options && options.inputArt;
   if (inputArt && typeof inputArt === 'object' && Object.keys(inputArt).length > 0) {
     art += '\nself.AlvidaaNativeInputArt=' + JSON.stringify(inputArt) + ';';

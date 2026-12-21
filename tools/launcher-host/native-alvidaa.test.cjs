@@ -3311,6 +3311,7 @@ test('an owner-supplied app icon wins over the TV one, matched by name', () => {
 
 test('snow: off by default, the settings row toggles it, and each loop falls one tile', () => {
   const f = setup(), v = f.instance, k = KEYS;
+  f.root.AlvidaaNativeSnow = require('./snow-art.cjs').bundle();
   v.start();
   const draw = () => flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
   const snowOf = flat => flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-snow']);
@@ -3326,10 +3327,13 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
   assert.equal(snowOf(draw()).length, 3, 'three snow layers over the backdrop');
 
   const layer = snowOf(draw())[0];
+  // Cobalt never tiles a gradient background, so the flakes are a repeating PNG.
+  assert.match(layer.data.style.backgroundImage, /^url\("data:image\/png;base64,/);
+  assert.equal(layer.data.style.backgroundRepeat, 'repeat');
   const el = { style: {}, offsetHeight: 0 };
   layer.data.hook.insert({ elm: el });
   const tile = px(layer.data.style.backgroundSize.split(' ')[0]);
-  assert.equal(el.style.transform, 'translate3d(0,' + tile + 'px,0)', 'one loop falls exactly one tile');
+  assert.equal(el.style.transform, 'translateY(' + tile + 'px)', 'one loop falls exactly one tile');
   assert.match(el.style.transition, /linear/);
   assert.ok(f.timeouts.has(el._snowTimer), 'the next loop is scheduled');
   layer.data.hook.destroy({ elm: el });
@@ -3343,6 +3347,10 @@ test('snow: off by default, the settings row toggles it, and each loop falls one
 
   f.store.set('alvidaa_snow', 'true');
   v.readPrefs();
+  const tiles = f.root.AlvidaaNativeSnow;
+  f.root.AlvidaaNativeSnow = undefined;
+  assert.equal(snowOf(draw()).length, 0, 'a build without snow tiles draws no layers');
+  f.root.AlvidaaNativeSnow = tiles;
   f.root.AlvidaaReduceMotion = true;
   assert.equal(snowOf(draw()).length, 0, 'Reduce Motion hides the snow');
   v.stop();

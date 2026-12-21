@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { hash } = require('./native-trial.cjs');
 const wallpaper = require('./wallpaper.cjs');
+const snowArt = require('./snow-art.cjs');
 
 const STOCK_HASH = '5c9e0aeaa2eb5653cc8fda0fab7690ed0bacefd2f3801c8f61be9e99c41720d3';
 const PARTS = ['native-platform-75u8qtuk.js', 'native-alvidaa.js', 'native-entry.js'];
@@ -20,7 +21,8 @@ function build(stockFile, output, expect = STOCK_HASH, options) {
 
   const wallBundle = wallpaper.bundle();
   let art = 'self.AlvidaaNativeWallpaper=' + JSON.stringify(wallpaper.dataUri()) + ';' +
-    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';';
+    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';' +
+    '\nself.AlvidaaNativeSnow=' + JSON.stringify(snowArt.bundle()) + ';';
   const inputArt = options && options.inputArt;
   if (inputArt && typeof inputArt === 'object' && Object.keys(inputArt).length) {
     art += '\nself.AlvidaaNativeInputArt=' + JSON.stringify(inputArt) + ';';

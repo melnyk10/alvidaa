@@ -47,6 +47,7 @@ const zlib = require('node:zlib');
 
 const deviceArt = require('./device-art.cjs');
 const appIcons = require('./app-icons.cjs');
+const snowArt = require('./snow-art.cjs');
 const wallpaper = require('./wallpaper.cjs');
 
 const HERE = __dirname;
@@ -320,6 +321,7 @@ function loadFixtureComponent(options = {}) {
   root._V_SDK_ = { vre: { SDK: () => sdk } };
   root.AlvidaaNativeDeviceArt = options.deviceArt || deviceArt.bundle();
   root.AlvidaaNativeAppIcons = options.appIcons !== undefined ? options.appIcons : appIcons.bundle();
+  root.AlvidaaNativeSnow = snowArt.bundle();
   if (options.wallpaper !== null) {
     root.AlvidaaNativeWallpaper = options.wallpaper || WALLPAPER_URI;
     if (!options.wallpaper) root.AlvidaaNativeWallpapers = WALLPAPER_BUNDLE;
@@ -449,6 +451,7 @@ function buildPage(options = {}) {
     'var KEYS = ' + JSON.stringify(KEYS) + ';\n' +
     'var DEVICE_ART = ' + JSON.stringify(deviceArt.bundle()) + ';\n' +
     'var APP_ICONS = ' + JSON.stringify(appIcons.bundle()) + ';\n' +
+    'var SNOW = ' + JSON.stringify(snowArt.bundle()) + ';\n' +
     'var WALLPAPER = ' + JSON.stringify(WALLPAPER_URI) + ';\n' +
     'var WALLPAPERS = ' + JSON.stringify(WALLPAPER_BUNDLE) + ';\n' +
     'var sdk = { key: { KEYMAP: KEYS },\n' +
@@ -458,6 +461,7 @@ function buildPage(options = {}) {
     'window._V_SDK_ = { vre: { SDK: function () { return sdk; } } };\n' +
     'window.AlvidaaNativeDeviceArt = DEVICE_ART;\n' +
     'window.AlvidaaNativeAppIcons = APP_ICONS;\n' +
+    'window.AlvidaaNativeSnow = SNOW;\n' +
     'window.AlvidaaNativeWallpaper = WALLPAPER;\n' +
     'window.AlvidaaNativeWallpapers = WALLPAPERS;\n' +
     (videoUri ? 'window.AlvidaaNativeVideoWallpaper = ' + JSON.stringify(videoUri) + ';\n' : '') +

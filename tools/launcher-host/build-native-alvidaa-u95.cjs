@@ -11,6 +11,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { hash } = require('./native-trial.cjs');
 const wallpaper = require('./wallpaper.cjs');
+const snowArt = require('./snow-art.cjs');
 const PARTS = ['native-platform-75u8qtuk.js', 'native-alvidaa.js', 'native-entry.js'];
 const MARKER = 'ALVIDAA_NATIVE_HOME_U95_V1';
 
@@ -21,7 +22,8 @@ function build(stockFile, output, expect, options) {
   assert.equal(hash(stock), expect, 'stock bundle does not match the pinned revision');
   const wallBundle = wallpaper.bundle();
   let art = 'self.AlvidaaNativeWallpaper=' + JSON.stringify(wallpaper.dataUri()) + ';' +
-    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';';
+    '\nself.AlvidaaNativeWallpapers=' + JSON.stringify(wallBundle) + ';' +
+    '\nself.AlvidaaNativeSnow=' + JSON.stringify(snowArt.bundle()) + ';';
   const inputArt = options && options.inputArt;
   if (inputArt && typeof inputArt === 'object' && Object.keys(inputArt).length > 0) {
     art += '\nself.AlvidaaNativeInputArt=' + JSON.stringify(inputArt) + ';';

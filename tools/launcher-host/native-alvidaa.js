@@ -100,31 +100,27 @@
   }
 
   // Snow over the backdrop. No global CSS means no @keyframes, so each layer
-  // is a tile of radial-gradient flakes moved by an inline transform
-  // transition, the mechanism the focus zoom already relies on on the TV.
-  // A loop moves the layer down exactly one tile, then jumps back to the
-  // start; the pattern repeats per tile, so the jump is invisible. One tile
-  // keeps each layer only a tile taller than the screen, which matters for
-  // GPU memory on the TV. Flake x/y are fractions of the tile, r is the
-  // radius in 1080p px.
+  // is a repeating PNG tile of flakes (snow-art.cjs, baked at build time:
+  // Cobalt paints a gradient background once and never tiles it) moved by an
+  // inline transform transition, the mechanism the focus zoom already relies
+  // on on the TV. A loop moves the layer down exactly one tile, then jumps
+  // back to the start; the pattern repeats per tile, so the jump is
+  // invisible. One tile keeps each layer only a tile taller than the screen,
+  // which matters for GPU memory on the TV. tile is in 1080p px and must
+  // match snow-art.cjs.
   var SNOW_LAYERS = [
-    { key: "snow-far", tile: 180, ms: 10000, alpha: 0.45,
-      flakes: [[0.12, 0.20, 1.5], [0.55, 0.08, 1.2], [0.83, 0.47, 1.6], [0.31, 0.66, 1.3], [0.68, 0.88, 1.5], [0.05, 0.93, 1.2]] },
-    { key: "snow-mid", tile: 280, ms: 9000, alpha: 0.65,
-      flakes: [[0.22, 0.14, 2.4], [0.74, 0.31, 2.0], [0.46, 0.58, 2.6], [0.09, 0.79, 2.2], [0.90, 0.90, 2.0]] },
-    { key: "snow-near", tile: 420, ms: 6000, alpha: 0.85,
-      flakes: [[0.35, 0.25, 3.8], [0.80, 0.62, 3.2], [0.15, 0.85, 4.2]] }
+    { key: "snow-far", tile: 180, ms: 10000 },
+    { key: "snow-mid", tile: 280, ms: 9000 },
+    { key: "snow-near", tile: 420, ms: 6000 }
   ];
 
   function snowNodes(h, scale, isRunning) {
-    return SNOW_LAYERS.map(function (layer) {
+    var art = root.AlvidaaNativeSnow;
+    if (!art || typeof art !== "object") return [];
+    return SNOW_LAYERS.filter(function (layer) {
+      return typeof art[layer.key] === "string" && /^data:image\/png;base64,/.test(art[layer.key]);
+    }).map(function (layer) {
       var tile = layer.tile * scale;
-      var white = "rgba(255,255,255," + layer.alpha + ")";
-      var gradients = layer.flakes.map(function (f) {
-        var r = f[2] * scale;
-        return "radial-gradient(circle at " + (f[0] * tile) + "px " + (f[1] * tile) + "px, " +
-          white + " 0, " + white + " " + r + "px, rgba(255,255,255,0) " + (r + 1.5 * scale) + "px)";
-      });
       return h("div", {
         key: layer.key,
         attrs: { "data-snow": layer.key, "aria-hidden": "true" },
@@ -136,8 +132,9 @@
           position: "absolute", left: "0", top: -tile + "px",
           width: "100%", height: 1080 * scale + tile + "px",
           pointerEvents: "none", willChange: "transform",
-          backgroundImage: gradients.join(", "),
-          backgroundSize: tile + "px " + tile + "px"
+          backgroundImage: "url(" + JSON.stringify(art[layer.key]) + ")",
+          backgroundSize: tile + "px " + tile + "px",
+          backgroundRepeat: "repeat"
         }
       });
     });
@@ -150,11 +147,11 @@
     if (!el || !el.style) return;
     function step() {
       el.style.transition = "none";
-      el.style.transform = "translate3d(0,0,0)";
+      el.style.transform = "translateY(0px)";
       void el.offsetHeight;
       if (isRunning()) {
         el.style.transition = "transform " + ms + "ms linear";
-        el.style.transform = "translate3d(0," + fall + "px,0)";
+        el.style.transform = "translateY(" + fall + "px)";
       }
       el._snowTimer = setTimeout(step, ms);
     }
