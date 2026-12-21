@@ -99,6 +99,68 @@
     try { var p = el.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
   }
 
+  // Snow over the backdrop. No global CSS means no @keyframes, so each layer
+  // is a tile of radial-gradient flakes moved by an inline transform
+  // transition, the mechanism the focus zoom already relies on on the TV.
+  // A loop moves the layer down exactly one tile, then jumps back to the
+  // start; the pattern repeats per tile, so the jump is invisible. One tile
+  // keeps each layer only a tile taller than the screen, which matters for
+  // GPU memory on the TV. Flake x/y are fractions of the tile, r is the
+  // radius in 1080p px.
+  var SNOW_LAYERS = [
+    { key: "snow-far", tile: 180, ms: 10000, alpha: 0.45,
+      flakes: [[0.12, 0.20, 1.5], [0.55, 0.08, 1.2], [0.83, 0.47, 1.6], [0.31, 0.66, 1.3], [0.68, 0.88, 1.5], [0.05, 0.93, 1.2]] },
+    { key: "snow-mid", tile: 280, ms: 9000, alpha: 0.65,
+      flakes: [[0.22, 0.14, 2.4], [0.74, 0.31, 2.0], [0.46, 0.58, 2.6], [0.09, 0.79, 2.2], [0.90, 0.90, 2.0]] },
+    { key: "snow-near", tile: 420, ms: 6000, alpha: 0.85,
+      flakes: [[0.35, 0.25, 3.8], [0.80, 0.62, 3.2], [0.15, 0.85, 4.2]] }
+  ];
+
+  function snowNodes(h, scale, isRunning) {
+    return SNOW_LAYERS.map(function (layer) {
+      var tile = layer.tile * scale;
+      var white = "rgba(255,255,255," + layer.alpha + ")";
+      var gradients = layer.flakes.map(function (f) {
+        var r = f[2] * scale;
+        return "radial-gradient(circle at " + (f[0] * tile) + "px " + (f[1] * tile) + "px, " +
+          white + " 0, " + white + " " + r + "px, rgba(255,255,255,0) " + (r + 1.5 * scale) + "px)";
+      });
+      return h("div", {
+        key: layer.key,
+        attrs: { "data-snow": layer.key, "aria-hidden": "true" },
+        hook: {
+          insert: function (vnode) { fallLoop(vnode.elm, tile, layer.ms, isRunning); },
+          destroy: function (vnode) { clearTimeout(vnode.elm && vnode.elm._snowTimer); }
+        },
+        style: {
+          position: "absolute", left: "0", top: -tile + "px",
+          width: "100%", height: 1080 * scale + tile + "px",
+          pointerEvents: "none", willChange: "transform",
+          backgroundImage: gradients.join(", "),
+          backgroundSize: tile + "px " + tile + "px"
+        }
+      });
+    });
+  }
+
+  // Transform and transition are set on the element, not in the vnode style,
+  // so re-renders never reset a fall in progress. While the launcher is not
+  // running the layer rests and the timer only checks again.
+  function fallLoop(el, fall, ms, isRunning) {
+    if (!el || !el.style) return;
+    function step() {
+      el.style.transition = "none";
+      el.style.transform = "translate3d(0,0,0)";
+      void el.offsetHeight;
+      if (isRunning()) {
+        el.style.transition = "transform " + ms + "ms linear";
+        el.style.transform = "translate3d(0," + fall + "px,0)";
+      }
+      el._snowTimer = setTimeout(step, ms);
+    }
+    step();
+  }
+
   function create(sdk) {
     var keys = (sdk && sdk.key && sdk.key.KEYMAP) || {};
     var numKeys = {};
@@ -295,7 +357,7 @@
             hiddenApps: [], onlyApps: [], hiddenInputs: [], inputOrder: [], appOrder: [],
             customNames: {}, lastUsed: null,
             autoSwitch: false, bootInput: "", recentOrder: true, recent: {},
-            idleMinutes: 0, clock12h: false, wallpaper: "fjord", groups: []
+            idleMinutes: 0, clock12h: false, wallpaper: "fjord", snow: false, groups: []
           }
         };
       },
@@ -356,6 +418,7 @@
             idleMinutes: Number(readPref("alvidaa_idle_minutes", 0)) || 0,
             clock12h: isTruthy(readPref("alvidaa_clock_12h", false)),
             wallpaper: typeof savedWall === "string" && savedWall.trim() ? savedWall.trim() : defaultWall,
+            snow: isTruthy(readPref("alvidaa_snow", false)),
             groups: readPref("alvidaa_groups", [])
           };
           if (this._lastData && this._lastData.apps) {
@@ -1306,6 +1369,13 @@
           writePref("alvidaa_clock_12h", !this.prefs.clock12h);
           this.readPrefs();
         },
+        toggleSnow: function () {
+          writePref("alvidaa_snow", !this.prefs.snow);
+          this.readPrefs();
+        },
+        showSnow: function () {
+          return Boolean(this.prefs && this.prefs.snow) && !this.reduceMotion();
+        },
         wallpaperChoices: function () {
           var pack = root.AlvidaaNativeWallpapers;
           var stills = pack && Array.isArray(pack.order) && pack.order.length ?
@@ -1735,6 +1805,12 @@
             value: this.wallpaperLabel(),
             speak: "Backdrop, " + this.wallpaperLabel()
           });
+          rows.push({
+            kind: "snow", label: "\u0421\u043d\u0456\u0433",
+            sub: "\u043f\u0430\u0434\u0430\u0454 \u043f\u043e\u0432\u0435\u0440\u0445 \u0444\u043e\u043d\u0443",
+            value: this.prefs.snow ? "\u0443\u0432\u0456\u043c\u043a." : "\u0432\u0438\u043c\u043a.",
+            speak: "Snow, " + (this.prefs.snow ? "on" : "off")
+          });
           var groupCount = this.savedGroups().length;
           rows.push({
             kind: "open-groups", label: "\u0413\u0440\u0443\u043f\u0438 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0456\u0432",
@@ -2022,6 +2098,7 @@
           else if (row.kind === "boot-input") this.cycleBootInput(1);
           else if (row.kind === "recent") this.toggleRecentOrder();
           else if (row.kind === "clock12h") this.toggleClock12h();
+          else if (row.kind === "snow") this.toggleSnow();
           else if (row.kind === "wallpaper") this.cycleWallpaper(1);
           else if (row.kind === "idle") this.cycleIdle(1);
           else if (row.kind === "open-apps") { this.settingsPage = "apps"; this.settingsIndex = 0; this.clamp(); }
@@ -2050,6 +2127,7 @@
           else if (row.kind === "boot-input") this.cycleBootInput(dir);
           else if (row.kind === "recent") this.toggleRecentOrder();
           else if (row.kind === "clock12h") this.toggleClock12h();
+          else if (row.kind === "snow") this.toggleSnow();
           else if (row.kind === "wallpaper") this.cycleWallpaper(dir);
           else if (row.kind === "input") this.toggleInputVisible(row.input);
           else if (row.kind === "input-order-item") this.moveInput(row.input, dir);
@@ -2331,6 +2409,7 @@
         var vm = this;
         var scale = (this.width || 1920) / 1920;
         var reduceMotion = this.reduceMotion();
+        function snowRunning() { return Boolean(vm._running); }
         var days = ["\u041d\u0435\u0434\u0456\u043b\u044f", "\u041f\u043e\u043d\u0435\u0434\u0456\u043b\u043e\u043a", "\u0412\u0456\u0432\u0442\u043e\u0440\u043e\u043a", "\u0421\u0435\u0440\u0435\u0434\u0430", "\u0427\u0435\u0442\u0432\u0435\u0440", "\u041f\u2019\u044f\u0442\u043d\u0438\u0446\u044f", "\u0421\u0443\u0431\u043e\u0442\u0430"];
         // Month names in the genitive case, the form that follows a day number.
         var months = ["\u0421\u0456\u0447\u043d\u044f", "\u041b\u044e\u0442\u043e\u0433\u043e", "\u0411\u0435\u0440\u0435\u0437\u043d\u044f", "\u041a\u0432\u0456\u0442\u043d\u044f", "\u0422\u0440\u0430\u0432\u043d\u044f", "\u0427\u0435\u0440\u0432\u043d\u044f", "\u041b\u0438\u043f\u043d\u044f",
@@ -2442,7 +2521,8 @@
             h("div", { style: {
               position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
               pointerEvents: "none", backgroundColor: "rgba(6,8,12,0.58)"
-            } }),
+            } })
+          ].concat(this.showSnow() ? snowNodes(h, scale, snowRunning) : []).concat([
             h("div", { style: box(driftX, 376 + driftY, 1920, null, {
               textAlign: "center", fontSize: 220, lineHeight: 228,
               fontWeight: "300", letterSpacing: s(-4)
@@ -2451,7 +2531,7 @@
               textAlign: "center", fontSize: 28, lineHeight: 36,
               color: "rgba(148,163,184,0.75)", fontWeight: "600", letterSpacing: s(3)
             }) }, [dateText])
-          ]);
+          ]));
         }
 
         // Scaled div-shape fallback when raster PNGs are not baked into the build.
@@ -3243,7 +3323,7 @@
               transition: "opacity 350ms ease-out, background-color 350ms ease-out"
             }
           })];
-        })()).concat([
+        })()).concat(this.showSnow() ? snowNodes(h, scale, snowRunning) : []).concat([
           stage,
           headerBar,
           (function () {

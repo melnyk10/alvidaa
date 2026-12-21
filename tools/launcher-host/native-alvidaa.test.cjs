@@ -3291,3 +3291,42 @@ test('long OK: an app the TV marks removable gets Delete, which asks first with 
   v.handleKey(k.BACK);
   v.stop();
 });
+
+test('snow: off by default, the settings row toggles it, and each loop falls one tile', () => {
+  const f = setup(), v = f.instance, k = KEYS;
+  v.start();
+  const draw = () => flatten(f.component.render.call(v, (tag, data, children) => ({ tag, data, children })));
+  const snowOf = flat => flat.filter(n => n.data && n.data.attrs && n.data.attrs['data-snow']);
+  assert.equal(snowOf(draw()).length, 0, 'no snow until it is turned on');
+
+  v.settings = true;
+  v.settingsPage = 'root';
+  v.settingsIndex = v.settingsRows().findIndex(r => r.kind === 'snow');
+  assert.equal(v.settingsRows()[v.settingsIndex].value, 'вимк.');
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_snow'), 'true');
+  v.settings = false;
+  assert.equal(snowOf(draw()).length, 3, 'three snow layers over the backdrop');
+
+  const layer = snowOf(draw())[0];
+  const el = { style: {}, offsetHeight: 0 };
+  layer.data.hook.insert({ elm: el });
+  const tile = px(layer.data.style.backgroundSize.split(' ')[0]);
+  assert.equal(el.style.transform, 'translate3d(0,' + tile + 'px,0)', 'one loop falls exactly one tile');
+  assert.match(el.style.transition, /linear/);
+  assert.ok(f.timeouts.has(el._snowTimer), 'the next loop is scheduled');
+  layer.data.hook.destroy({ elm: el });
+  assert.equal(f.timeouts.has(el._snowTimer), false, 'removing the layer stops the loop');
+
+  v.settings = true;
+  v.handleKey(k.ENTER);
+  assert.equal(f.store.get('alvidaa_snow'), 'false');
+  v.settings = false;
+  assert.equal(snowOf(draw()).length, 0, 'off removes the layers');
+
+  f.store.set('alvidaa_snow', 'true');
+  v.readPrefs();
+  f.root.AlvidaaReduceMotion = true;
+  assert.equal(snowOf(draw()).length, 0, 'Reduce Motion hides the snow');
+  v.stop();
+});

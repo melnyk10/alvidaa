@@ -336,6 +336,7 @@ note that static custom names can go stale if the physical device changes.
 | `alvidaa_idle_minutes` | number | `0` | Minutes of no key and no source change before the Home fades to the idle layer; `0` is off (issue #58). |
 | `alvidaa_clock_12h` | boolean | `false` | When `true`, renders header and idle clocks in 12-hour format with `AM`/`PM`; default is 24-hour. |
 | `alvidaa_wallpaper` | string | `"video"` with a baked video, else `"fjord"` | Backdrop picked in Settings → Backdrop: `"video"` (only offered when the build baked `AlvidaaNativeVideoWallpaper`), a still preset id such as `"fjord"` or `"waves"`, or `"minimal"`. The video plays only while `"video"` is chosen. |
+| `alvidaa_snow` | boolean | `false` | Settings → Сніг. Draws three layers of falling snow over the backdrop, on Home and on the idle screen. Hidden when Reduce Motion is on. |
 | `alvidaa_recent` | object | `{}` | Map of app id to last-launch epoch ms, pruned to the 40 newest; drives the overlay's recently-used ordering (issue #55). |
 | `alvidaa_recent_order` | boolean | `true` | When off, the apps overlay keeps vendor order and launches are not recorded. |
 | `alvidaa_app_order` | array of strings | `[]` | App IDs in the order set with long-OK → Move. Listed apps lead the apps row in this order; the rest follow in recent/vendor order. The overlay ignores it. Settings → Apps → `Reset app order` writes `[]`. |
